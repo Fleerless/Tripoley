@@ -168,6 +168,25 @@ describe("useGame", () => {
     expect(connection.invoke).toHaveBeenCalledWith(HubMethods.PlayCard, card);
   });
 
+  it("selectPokerCards, pokerAction and confirmPokerResult invoke their hub methods", async () => {
+    const { result } = await mountConnected();
+    const cards: CardDto[] = [{ suit: "Clubs", rank: "Two" }];
+
+    await act(async () => {
+      await result.current.selectPokerCards(cards);
+    });
+    await act(async () => {
+      await result.current.pokerAction("Bet", 5);
+    });
+    await act(async () => {
+      await result.current.confirmPokerResult();
+    });
+
+    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.SelectPokerCards, cards);
+    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.PokerAction, "Bet", 5);
+    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.ConfirmPokerResult);
+  });
+
   it("tracks the connection indicator across reconnect lifecycle events", async () => {
     const { result } = await mountConnected();
 

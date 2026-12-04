@@ -23,10 +23,12 @@ public class ChipPools
     {
         foreach (ChipPoolType type in Enum.GetValues<ChipPoolType>())
         {
-            _chipPools[type] = new ChipPool(type);
+            _chipPools[type] = type == ChipPoolType.Pot ? new Pot() : new ChipPool(type);
         }
     }
     public ChipPool Get(ChipPoolType type) => _chipPools[type];
+
+    public Pot Pot => (Pot)_chipPools[ChipPoolType.Pot];
 
     public void AddAnte(Player player)
     {
@@ -51,6 +53,47 @@ public class ChipPools
         {
             pool.RemoveChips(chips);
             player.AddChips(chips);
+        }
+    }
+    public int SplitChipsEvenly(ChipPoolType type, IReadOnlyList<Player> recipients)
+    {
+        ArgumentNullException.ThrowIfNull(recipients);
+
+        ChipPool pool = Get(type);
+        if (recipients.Count == 0) return 0;
+
+        int baseEach = pool.ChipCount / recipients.Count;
+        if (baseEach == 0) return 0;
+
+        foreach (Player recipient in recipients)
+        {
+            pool.RemoveChips(baseEach);
+            recipient.AddChips(baseEach);
+        }
+        return baseEach;
+    }
+    public void ClaimAll(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        foreach (ChipPoolType type in Enum.GetValues<ChipPoolType>())
+        {
+            ClaimChips(type, player);
+        }
+    }
+    public void Scatter(int chips)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(chips);
+        if (chips == 0) return;
+
+        ChipPoolType[] types = Enum.GetValues<ChipPoolType>();
+        int baseEach = chips / types.Length;
+        int remainder = chips % types.Length;
+
+        for (int index = 0; index < types.Length; index++)
+        {
+            int amount = baseEach + (index < remainder ? 1 : 0);
+            if (amount > 0) _chipPools[types[index]].AddChips(amount);
         }
     }
 }

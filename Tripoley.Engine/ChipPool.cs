@@ -1,6 +1,6 @@
 namespace Tripoley.Engine;
 
-public sealed class ChipPool
+public class ChipPool
 {
     public ChipPoolType Type { get; }
     public int ChipCount { get; private set; }

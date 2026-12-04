@@ -7,7 +7,6 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     public string Code { get; } = code;
     public RoomState State { get; private set; } = RoomState.Lobby;
     public Game? Game { get; private set; }
-    public string? LastRoundWinner { get; private set; }
 
     public DateTimeOffset? EmptySince { get; private set; }
 
@@ -15,6 +14,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private readonly object _lock = new();
     private readonly Random _random = random ?? Random.Shared;
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+    private static readonly TimeSpan PokerConfirmTimeout = TimeSpan.FromSeconds(30);
+    private DateTimeOffset? _pokerConfirmDeadline;
 
     public event Action<string>? MemberAdded;
 
@@ -82,8 +83,11 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
             Game = new Game(_members.Select(member => member.Player), _random);
             Game.StartNewDeal();
-            // Will need to be changed when Hearts/Poker rounds are implemented
-            Game.StartMichiganRound();
+            if (Game.GamePhase == GamePhase.DealComplete)
+            {
+                Game.StartHeartsPhase();
+                Game.StartPokerPhase();
+            }
             State = RoomState.InProgress;
             return true;
         }
@@ -110,61 +114,165 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         {
             if (State != RoomState.InProgress || Game?.CurrentDeal is null) return false;
 
-            var member = FindMemberNoLock(userId);
-            if (member is null) return false;
-
-            var seats = Game.CurrentDeal.Seats;
-            int seatIndex = -1;
-            for (int index = 0; index < seats.Count; index++)
-            {
-                if (seats[index].Player.Id == member.Player.Id)
-                {
-                    seatIndex = index;
-                    break;
-                }
-            }
+            int seatIndex = SeatIndexOfNoLock(userId);
             if (seatIndex < 0) return false;
 
             return Game.TryPlayCard(seatIndex, card);
         }
     }
 
-    public bool AdvanceToNextDeal()
+    public bool TrySelectPokerCards(string userId, IReadOnlyList<Card> cards)
     {
         lock (_lock)
         {
             if (State != RoomState.InProgress || Game is null) return false;
-            if (Game.GamePhase != GamePhase.WaitingForDeal) return false;
 
-            LastRoundWinner = Game.CurrentMichiganRound?.WinnerIndex is int winner && Game.CurrentDeal is { } finishedDeal
-                ? finishedDeal.Seats[winner].Player.Name
-                : "Draw";
+            int seatIndex = SeatIndexOfNoLock(userId);
+            if (seatIndex < 0) return false;
 
-            Game.StartNewDeal();
-            if (Game.GamePhase == GamePhase.GameComplete)
+            bool selected = Game.TrySelectPokerCards(seatIndex, cards);
+            RefreshPokerConfirmDeadline();
+            return selected;
+        }
+    }
+
+    public bool TryPokerAction(string userId, PokerActionType action, int amount)
+    {
+        lock (_lock)
+        {
+            if (State != RoomState.InProgress || Game is null) return false;
+
+            int seatIndex = SeatIndexOfNoLock(userId);
+            if (seatIndex < 0) return false;
+
+            bool acted = Game.TryPokerAction(seatIndex, action, amount);
+            RefreshPokerConfirmDeadline();
+            return acted;
+        }
+    }
+
+    public bool ConfirmPokerResult(string userId)
+    {
+        lock (_lock)
+        {
+            if (State != RoomState.InProgress || Game is null) return false;
+
+            int seatIndex = SeatIndexOfNoLock(userId);
+            if (seatIndex < 0) return false;
+
+            Game.ConfirmPokerResult(seatIndex);
+            RefreshPokerConfirmDeadline();
+            return true;
+        }
+    }
+
+    public bool GhostConfirmPoker(string userId)
+    {
+        lock (_lock)
+        {
+            if (State != RoomState.InProgress
+                || Game?.CurrentPokerRound?.Phase != PokerPhase.AwaitingConfirmation) return false;
+
+            int seatIndex = SeatIndexOfNoLock(userId);
+            if (seatIndex < 0) return false;
+
+            Game.GhostConfirmPokerResult(seatIndex);
+            RefreshPokerConfirmDeadline();
+            return true;
+        }
+    }
+
+    public bool ForcePokerConfirmIfExpired()
+    {
+        lock (_lock)
+        {
+            if (Game is null || _pokerConfirmDeadline is not { } deadline || _time.GetUtcNow() < deadline) return false;
+
+            Game.ForcePokerConfirmTimeout();
+            RefreshPokerConfirmDeadline();
+            return true;
+        }
+    }
+
+    private void RefreshPokerConfirmDeadline()
+    {
+        bool gateOpen = Game?.GamePhase == GamePhase.PokerInProgress
+            && Game.CurrentPokerRound?.Phase == PokerPhase.AwaitingConfirmation;
+        _pokerConfirmDeadline = gateOpen ? _pokerConfirmDeadline ?? _time.GetUtcNow() + PokerConfirmTimeout : null;
+    }
+
+    public bool AdvanceToNextDeal()
+    {
+        lock (_lock)
+        {
+            return AdvanceToNextDealNoLock();
+        }
+    }
+
+    private bool AdvanceToNextDealNoLock()
+    {
+        if (State != RoomState.InProgress || Game is null) return false;
+        if (Game.GamePhase != GamePhase.WaitingForDeal) return false;
+
+        Game.StartNewDeal();
+        if (Game.GamePhase == GamePhase.GameComplete)
+        {
+            State = RoomState.Completed;
+            return true;
+        }
+
+        Game.StartHeartsPhase();
+        Game.StartPokerPhase();
+        return true;
+    }
+
+    public bool Leave(string userId)
+    {
+        lock (_lock)
+        {
+            var member = FindMemberNoLock(userId);
+            if (member is null) return false;
+
+            if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id))
             {
-                State = RoomState.Completed;
-                return true;
+                Game.Abandon(member.Player.Id);
+                if (Game.GamePhase == GamePhase.GameComplete)
+                    State = RoomState.Completed;
+                else if (Game.GamePhase == GamePhase.WaitingForDeal)
+                    AdvanceToNextDealNoLock();
             }
 
-            // We will need to change the starting round when new game phases are added
-            Game.StartMichiganRound();
+            _members.Remove(member);
+            RefreshEmptySince();
             return true;
         }
     }
 
     // Keep `read` CPU-only: no I/O, so the lock is never held across an await.
-    public T ReadGame<T>(Func<Game, string?, IReadOnlyList<RoomMember>, T> read)
+    public T ReadGame<T>(Func<Game, IReadOnlyList<RoomMember>, T> read)
     {
         lock (_lock)
         {
             if (Game is null) throw new InvalidOperationException("No game in progress.");
-            return read(Game, LastRoundWinner, _members);
+            return read(Game, _members);
         }
     }
 
     private RoomMember? FindMemberNoLock(string userId) =>
         _members.FirstOrDefault(member => member.UserId == userId);
+
+    private int SeatIndexOfNoLock(string userId)
+    {
+        if (Game?.CurrentDeal is not { } deal) return -1;
+
+        var member = FindMemberNoLock(userId);
+        if (member is null) return -1;
+
+        for (int index = 0; index < deal.Seats.Count; index++)
+            if (deal.Seats[index].Player.Id == member.Player.Id) return index;
+
+        return -1;
+    }
 
     private void RefreshEmptySince()
     {

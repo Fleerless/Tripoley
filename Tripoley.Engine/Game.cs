@@ -14,20 +14,29 @@ public class Game
 {
     private readonly Dictionary<Guid, Player> _players;
     private readonly List<Guid> _seatOrder;
+    private readonly HashSet<Guid> _abandoned = [];
     private readonly Random _random;
     private Guid _dealerId;
     public Deal? CurrentDeal { get; private set; }
+    public int DealNumber { get; private set; }
     public GamePhase GamePhase  { get; private set; } = GamePhase.WaitingForDeal;
     public ChipPools Pools { get; } = new();
+    public IReadOnlyList<HeartsAward>? CurrentHeartsAwards { get; private set; }
     public const int MinPlayerCount = 2;
     public const int MaxPlayerCount = 9;
     public const int StartingChips = 100;
+    public const int DefaultBetLimit = 10;
     public MichiganRound? CurrentMichiganRound { get; private set; }
-    public Game(IEnumerable<Player> players, Random? random = null)
+    public PokerRound? CurrentPokerRound { get; private set; }
+    public IReadOnlyList<PokerAward>? CurrentPokerAwards { get; private set; }
+    private readonly int _betLimit;
+    public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit)
     {
         ArgumentNullException.ThrowIfNull(players);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(betLimit);
 
         _random = random ?? Random.Shared;
+        _betLimit = betLimit;
         _players = new Dictionary<Guid, Player>();
         _seatOrder = new List<Guid>();
 
@@ -48,7 +57,7 @@ public class Game
 
         var eligible = _seatOrder
             .Select(id => _players[id])
-            .Where(p => p.ChipCount >= Pools.AnteCost)
+            .Where(p => p.ChipCount >= Pools.AnteCost && !_abandoned.Contains(p.Id))
             .ToList();
 
         if (eligible.Count < MinPlayerCount)
@@ -68,15 +77,117 @@ public class Game
         deck.Shuffle();
 
         CurrentDeal = Deal.Create(deck, eligible);
+        DealNumber++;
+        CurrentPokerRound = null;
+        CurrentPokerAwards = null;
         GamePhase = GamePhase.DealComplete;
     }
+    public void StartHeartsPhase()
+    {
+        if (CurrentDeal == null || GamePhase != GamePhase.DealComplete) throw new InvalidOperationException("Cannot start the Hearts phase before the deal is complete.");
+
+        GamePhase = GamePhase.HeartsInProgress;
+        CurrentHeartsAwards = HeartsEvaluator.Settle(CurrentDeal, Pools);
+    }
+    public void StartPokerPhase()
+    {
+        if (CurrentDeal == null || GamePhase != GamePhase.HeartsInProgress) throw new InvalidOperationException("Cannot start the Poker phase before the Hearts phase.");
+
+        int firstActor = FindLeaderPosition(_dealerId, CurrentDeal.Seats);
+        CurrentPokerRound = new PokerRound(CurrentDeal, Pools.Pot, firstActor, _betLimit);
+        CurrentPokerAwards = null;
+        GamePhase = GamePhase.PokerInProgress;
+    }
+
+    public bool TrySelectPokerCards(int seatIndex, IReadOnlyList<Card> five)
+    {
+        if (CurrentPokerRound is not { } round || GamePhase != GamePhase.PokerInProgress) return false;
+
+        PokerPhase phaseBefore = round.Phase;
+        bool selected = round.TrySelectCards(seatIndex, five);
+        if (selected) OnPokerProgress(phaseBefore);
+        return selected;
+    }
+
+    public bool TryPokerAction(int seatIndex, PokerActionType action, int amount = 0)
+    {
+        if (CurrentPokerRound is not { } round || GamePhase != GamePhase.PokerInProgress) return false;
+
+        PokerPhase phaseBefore = round.Phase;
+        bool acted = round.TryAction(seatIndex, action, amount);
+        if (acted) OnPokerProgress(phaseBefore);
+        return acted;
+    }
+
+    public void ConfirmPokerResult(int seatIndex)
+    {
+        if (CurrentPokerRound is not { } round || GamePhase != GamePhase.PokerInProgress) return;
+
+        PokerPhase phaseBefore = round.Phase;
+        round.Confirm(seatIndex);
+        OnPokerProgress(phaseBefore);
+    }
+
+    public void GhostConfirmPokerResult(int seatIndex)
+    {
+        if (CurrentPokerRound is not { } round || GamePhase != GamePhase.PokerInProgress) return;
+
+        PokerPhase phaseBefore = round.Phase;
+        round.GhostConfirm(seatIndex);
+        OnPokerProgress(phaseBefore);
+    }
+
+    public void ForcePokerConfirmTimeout()
+    {
+        if (CurrentPokerRound is not { } round || GamePhase != GamePhase.PokerInProgress) return;
+
+        PokerPhase phaseBefore = round.Phase;
+        round.ForceConfirmTimeout();
+        OnPokerProgress(phaseBefore);
+    }
+
+    private void OnPokerProgress(PokerPhase phaseBefore)
+    {
+        PokerRound round = CurrentPokerRound!;
+
+        bool bettingJustResolved =
+            phaseBefore is PokerPhase.SelectingCards or PokerPhase.Betting &&
+            round.Phase is PokerPhase.AwaitingConfirmation or PokerPhase.Complete;
+        if (bettingJustResolved) SettlePokerRound();
+
+        if (round.Phase == PokerPhase.Complete) StartMichiganRound(round.WinnerIndex!.Value);
+    }
+
+    private void SettlePokerRound()
+    {
+        PokerRound round = CurrentPokerRound!;
+        IReadOnlyDictionary<int, PokerHandRank> contenders = round.Contenders();
+
+        if (contenders.Count == 1)
+        {
+            Player soleWinner = CurrentDeal!.Seats[round.WinnerIndex!.Value].Player;
+            Pools.Pot.Award(soleWinner, Pools.Pot.ChipCount);
+            return;
+        }
+
+        PotDistribution distribution = PotDistributor.Distribute(Pools.Pot.ChipCount, contenders);
+        var awards = new List<PokerAward>();
+        foreach (int seatIndex in contenders.Keys)
+        {
+            int chips = distribution.Payouts.GetValueOrDefault(seatIndex);
+            if (chips > 0) Pools.Pot.Award(CurrentDeal!.Seats[seatIndex].Player, chips);
+            awards.Add(new PokerAward(seatIndex, chips, round.SelectedCards(seatIndex)!));
+        }
+        CurrentPokerAwards = awards;
+    }
+
     public void StartMichiganRound()
     {
         StartMichiganRound(FindLeaderPosition(_dealerId, CurrentDeal!.Seats));
     }
     public void StartMichiganRound(int firstLeaderIndex)
     {
-        if (CurrentDeal == null || GamePhase != GamePhase.DealComplete) throw new InvalidOperationException("Cannot start Michigan round before deal is complete.");
+        if (CurrentDeal == null || GamePhase != GamePhase.PokerInProgress) throw new InvalidOperationException("Cannot start the Michigan round before the Poker phase.");
 
         CurrentMichiganRound = new MichiganRound(CurrentDeal, firstLeaderIndex);
         GamePhase = GamePhase.MichiganRummyInProgress;
@@ -122,6 +233,86 @@ public class Game
             GamePhase = GamePhase.WaitingForDeal;
         }
         return played;
+    }
+
+    public bool IsAbandoned(Guid playerId) => _abandoned.Contains(playerId);
+
+    public void Abandon(Guid playerId)
+    {
+        if (GamePhase == GamePhase.GameComplete) return;
+
+        _abandoned.Add(playerId);
+        DiscardHandToWidow(playerId);
+        ForfeitChipsToPools(playerId);
+
+        GamePhase phaseBeforeReevaluation = GamePhase;
+        PokerPhase? pokerPhaseBefore = CurrentPokerRound?.Phase;
+        ActiveRound?.ReevaluateAfterAbandon();
+
+        var remaining = RemainingPlayers();
+        if (remaining.Count <= 1)
+        {
+            CompleteGame(remaining.Count == 1 ? remaining[0] : null);
+            return;
+        }
+
+        if (phaseBeforeReevaluation == GamePhase.MichiganRummyInProgress && CurrentMichiganRound!.IsComplete)
+        {
+            SettleMichiganRound();
+            GamePhase = GamePhase.WaitingForDeal;
+        }
+        else if (phaseBeforeReevaluation == GamePhase.PokerInProgress)
+        {
+            OnPokerProgress(pokerPhaseBefore!.Value);
+        }
+    }
+
+    private IInteractiveRound? ActiveRound => GamePhase switch
+    {
+        GamePhase.MichiganRummyInProgress => CurrentMichiganRound,
+        GamePhase.PokerInProgress => CurrentPokerRound,
+        _ => null
+    };
+
+    // Today the sole remaining player takes the layout. When the Poker phase exists this is where the
+    // final showdown awards the leftover pools instead; keep the sweep behind AwardAllPoolsTo either way.
+    private void CompleteGame(Player? winner)
+    {
+        if (winner is not null) AwardAllPoolsTo(winner);
+        GamePhase = GamePhase.GameComplete;
+    }
+
+    public void AwardAllPoolsTo(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        Pools.ClaimAll(player);
+    }
+
+    private List<Player> RemainingPlayers() =>
+        _seatOrder.Select(id => _players[id]).Where(p => !_abandoned.Contains(p.Id)).ToList();
+
+    private void ForfeitChipsToPools(Guid playerId)
+    {
+        Player player = _players[playerId];
+        int chips = player.ChipCount;
+        if (chips <= 0) return;
+
+        player.TryRemoveChips(chips);
+        Pools.Scatter(chips);
+    }
+
+    private void DiscardHandToWidow(Guid playerId)
+    {
+        if (CurrentDeal is not { } deal) return;
+
+        Seat? seat = deal.Seats.FirstOrDefault(s => s.Player.Id == playerId);
+        if (seat is null) return;
+
+        foreach (Card card in seat.Hand.Cards.ToList())
+        {
+            seat.Hand.TryRemoveCard(card);
+            deal.Widow.AddCard(card);
+        }
     }
 
     private static void CollectPerCard(Player payer, int cardCount, Action<int> deposit)

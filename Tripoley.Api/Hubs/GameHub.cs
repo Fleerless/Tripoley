@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Tripoley.Api.Rooms;
 using Tripoley.Api.Contracts;
-using Tripoley.Api.Projections;
 using Tripoley.Engine;
 
 [Authorize]
@@ -104,11 +103,55 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         await BroadcastGameState(room);
 
         if (room.AdvanceToNextDeal())
+            await BroadcastGameProgress(room);
+    }
+
+    public async Task SelectPokerCards(IReadOnlyList<CardDto> cards)
+    {
+        var room = GetRoomOrThrow();
+        var selection = cards.Select(card => new Card(card.Suit, card.Rank)).ToList();
+        if (!room.TrySelectPokerCards(UserId, selection))
+            throw new HubException("That selection isn't legal right now.");
+
+        await BroadcastGameState(room);
+    }
+
+    public async Task PokerAction(PokerActionType type, int amount)
+    {
+        var room = GetRoomOrThrow();
+        if (!room.TryPokerAction(UserId, type, amount))
+            throw new HubException("That move isn't legal right now.");
+
+        await BroadcastGameState(room);
+    }
+
+    public async Task ConfirmPokerResult()
+    {
+        var room = GetRoomOrThrow();
+        room.ConfirmPokerResult(UserId);
+
+        await BroadcastGameState(room);
+    }
+
+    public async Task LeaveRoom()
+    {
+        var room = roomRegistry.Leave(UserId)
+            ?? throw new HubException("You are not in a room.");
+        logger.LogInformation("User {UserId} left room {RoomCode}.", UserId, room.Code);
+
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
+        await Groups.AddToGroupAsync(Context.ConnectionId, LobbyGroup);
+        await Clients.Caller.SendAsync(ClientEvents.OpenRoomsUpdated, BuildOpenRooms());
+
+        if (room.Members().Count > 0)
         {
-            await BroadcastGameState(room);
-            if (room.State == RoomState.Completed)
+            if (room.Game is not null)
+                await BroadcastGameProgress(room);
+            else
                 await BroadcastLobby(room);
         }
+
+        await BroadcastOpenRooms();
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
@@ -117,6 +160,7 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         if (room is not null)
         {
             room.MarkDisconnected(UserId);
+            room.GhostConfirmPoker(UserId);
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
             logger.LogInformation("User {UserId} disconnected from room {RoomCode}; seat kept for reconnect.", UserId, room.Code);
 
@@ -164,21 +208,12 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
             .Select(room => new OpenRoomView(room.Code, room.Members().Count, Game.MaxPlayerCount))
             .ToList();
 
-    private async Task BroadcastGameState(Room room)
+    private async Task BroadcastGameProgress(Room room)
     {
-        var (state, hands) = room.ReadGame((game, lastWinner, members) =>
-        {
-            var connected = members.ToDictionary(member => member.Player.Id, member => member.IsConnected);
-            var stateView = GameStateProjector.ToGameStateView(game, lastWinner, connected);
-            var handViews = members
-                .Select(member => (member.UserId, View: GameStateProjector.ToSelfView(game, member.Player.Id)))
-                .ToList();
-            return (stateView, handViews);
-        });
-
-        await Clients.Group(room.Code).SendAsync(ClientEvents.GameStateUpdated, state);
-
-        foreach (var (userId, view) in hands)
-            await Clients.User(userId).SendAsync(ClientEvents.HandUpdated, view);
+        await BroadcastGameState(room);
+        if (room.State == RoomState.Completed)
+            await BroadcastLobby(room);
     }
+
+    private Task BroadcastGameState(Room room) => GameBroadcaster.BroadcastGameStateAsync(Clients, room);
 }

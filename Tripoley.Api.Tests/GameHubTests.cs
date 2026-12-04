@@ -70,6 +70,7 @@ public class GameHubTests
         room.SetReady("c0", true);
         room.SetReady("c1", true);
         Assert.True(room.StartGame());
+        PokerTestDriver.DriveToMichigan(room);
         return room;
     }
 
@@ -313,10 +314,127 @@ public class GameHubTests
         await hub.StartGame();
 
         GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
-        Assert.Equal(GamePhase.MichiganRummyInProgress, state.Phase);
+        Assert.Equal(GamePhase.PokerInProgress, state.Phase);
         SelfView alice = LastMessage<SelfView>(clients.User("c0"), ClientEvents.HandUpdated);
         SelfView bob = LastMessage<SelfView>(clients.User("c1"), ClientEvents.HandUpdated);
         Assert.NotEmpty(alice.Hand);
         Assert.NotEmpty(bob.Hand);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_WhenNotInARoom_Throws()
+    {
+        var hub = BuildHub(new InMemoryRoomRegistry(), "nobody", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.LeaveRoom());
+    }
+
+    [Fact]
+    public async Task LeaveRoom_FromALobby_ReturnsTheCallerToTheLobbyGroup()
+    {
+        var registry = new InMemoryRoomRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        room.AddMember("c1", "Bob");
+        var hub = BuildHub(registry, "c1", out var clients, out var groups);
+
+        await hub.LeaveRoom();
+
+        Assert.Null(room.FindMember("c1"));
+        await groups.Received().RemoveFromGroupAsync("c1", room.Code, Arg.Any<CancellationToken>());
+        await groups.Received().AddToGroupAsync("c1", LobbyGroup, Arg.Any<CancellationToken>());
+        var open = LastMessage<IReadOnlyList<OpenRoomView>>(clients.Caller, ClientEvents.OpenRoomsUpdated);
+        Assert.NotNull(open);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_DuringALiveGame_MovesTheCallerToTheLobbyAndShowsTheSeatLeftToTheOthers()
+    {
+        var registry = new InMemoryRoomRegistry();
+        Room room = ThreePlayerStartedRoom(registry);
+        var hub = BuildHub(registry, "c0", out var clients, out var groups);
+
+        await hub.LeaveRoom();
+
+        Assert.Null(room.FindMember("c0"));
+        await groups.Received().RemoveFromGroupAsync("c0", room.Code, Arg.Any<CancellationToken>());
+        await groups.Received().AddToGroupAsync("c0", LobbyGroup, Arg.Any<CancellationToken>());
+        GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
+        Assert.Equal(SeatPresence.Abandoned, state.Seats[0].Presence);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_WhenOnlyOnePlayerRemains_BroadcastsTheCompletedGame()
+    {
+        var registry = new InMemoryRoomRegistry();
+        Room room = StartedRoom(registry);
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.LeaveRoom();
+
+        Assert.Null(room.FindMember("c0"));
+        Assert.Equal(RoomState.Completed, room.State);
+        GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
+        Assert.Equal(GamePhase.GameComplete, state.Phase);
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.Equal(RoomState.Completed, lobby.State);
+    }
+
+    [Fact]
+    public async Task SelectPokerCards_WithFiveCardsFromTheHand_IsAccepted()
+    {
+        var registry = new InMemoryRoomRegistry();
+        Room room = StartedPokerRoom(registry);
+        Seat seat = room.Game!.CurrentDeal!.Seats[0];
+        var five = seat.Hand.Cards.Take(5).Select(card => new CardDto(card.Suit, card.Rank)).ToList();
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await hub.SelectPokerCards(five);
+
+        Assert.NotNull(room.Game.CurrentPokerRound!.SelectedCards(0));
+    }
+
+    [Fact]
+    public async Task SelectPokerCards_WithAnIllegalSelection_Throws()
+    {
+        var registry = new InMemoryRoomRegistry();
+        StartedPokerRoom(registry);
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.SelectPokerCards([new CardDto(Suit.Clubs, Rank.Two)]));
+    }
+
+    [Fact]
+    public async Task PokerAction_DuringCardSelection_Throws()
+    {
+        var registry = new InMemoryRoomRegistry();
+        StartedPokerRoom(registry);
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.PokerAction(PokerActionType.Check, 0));
+    }
+
+    private static Room StartedPokerRoom(IRoomRegistry registry)
+    {
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        room.AddMember("c1", "Bob");
+        room.SetReady("c0", true);
+        room.SetReady("c1", true);
+        Assert.True(room.StartGame());
+        return room;
+    }
+
+    private static Room ThreePlayerStartedRoom(IRoomRegistry registry)
+    {
+        var room = registry.Create();
+        foreach ((string id, string name) in new[] { ("c0", "Alice"), ("c1", "Bob"), ("c2", "Cara") })
+        {
+            room.AddMember(id, name);
+            room.SetReady(id, true);
+        }
+        Assert.True(room.StartGame());
+        PokerTestDriver.DriveToMichigan(room);
+        return room;
     }
 }

@@ -282,8 +282,8 @@ public class RoomTests
 
         Assert.True(advanced);
         Assert.Equal(RoomState.InProgress, room.State);
-        Assert.Equal(GamePhase.MichiganRummyInProgress, room.Game.GamePhase);
-        Assert.Null(room.Game.CurrentMichiganRound!.WinnerIndex);
+        Assert.Equal(GamePhase.PokerInProgress, room.Game.GamePhase);
+        Assert.NotNull(room.Game.CurrentPokerRound);
     }
 
     [Fact]
@@ -335,6 +335,106 @@ public class RoomTests
         }
     }
 
+    [Fact]
+    public void Leave_UnknownUser_ReturnsFalse()
+    {
+        Room room = new("ABCD");
+
+        Assert.False(room.Leave("user-unknown"));
+    }
+
+    [Fact]
+    public void Leave_WhileStillInTheLobby_RemovesTheMember()
+    {
+        Room room = new("ABCD");
+        room.AddMember("user-1", "Jeff");
+        room.AddMember("user-2", "Ann");
+
+        bool left = room.Leave("user-1");
+
+        Assert.True(left);
+        Assert.Null(room.FindMember("user-1"));
+        Assert.Single(room.Members());
+        Assert.Equal(RoomState.Lobby, room.State);
+    }
+
+    [Fact]
+    public void Leave_DuringALiveGame_AbandonsTheSeatAndRemovesTheMember()
+    {
+        Room room = CreateThreePlayerRoom();
+        Guid leaverId = room.FindMember("user-1")!.Player.Id;
+
+        bool left = room.Leave("user-1");
+
+        Assert.True(left);
+        Assert.Null(room.FindMember("user-1"));
+        Assert.Equal(RoomState.InProgress, room.State);
+        Assert.Equal(GamePhase.MichiganRummyInProgress, room.Game!.GamePhase);
+        // The engine still marks the seat so the remaining players see it as "left".
+        Assert.True(room.Game.IsAbandoned(leaverId));
+    }
+
+    [Fact]
+    public void Leave_WhenOnlyOnePlayerRemains_CompletesViaWalkoverAndSweepsPoolsToTheSurvivor()
+    {
+        Room room = CreateStartedRoom();
+        Player survivor = room.FindMember("user-2")!.Player;
+
+        bool left = room.Leave("user-1");
+
+        Assert.True(left);
+        Assert.Equal(RoomState.Completed, room.State);
+        Assert.Equal(GamePhase.GameComplete, room.Game!.GamePhase);
+        // Leaver forfeits their 91-chip stack into the pools (18 + 91 = 109); the survivor sweeps it all.
+        Assert.Equal(200, survivor.ChipCount);
+        Assert.All(Enum.GetValues<ChipPoolType>(), type => Assert.Equal(0, room.Game.Pools.Get(type).ChipCount));
+    }
+
+    [Fact]
+    public void ForcePokerConfirmIfExpired_ForcesTheGatePastThe30SecondDeadline()
+    {
+        FakeTimeProvider time = new();
+        Room room = new("ABCD", new Random(1), time);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PokerTestDriver.DriveToShowdownGate(room);
+        Assert.Equal(PokerPhase.AwaitingConfirmation, room.Game!.CurrentPokerRound!.Phase);
+
+        Assert.False(room.ForcePokerConfirmIfExpired());
+        time.Advance(TimeSpan.FromSeconds(31));
+        Assert.True(room.ForcePokerConfirmIfExpired());
+
+        Assert.Equal(GamePhase.MichiganRummyInProgress, room.Game.GamePhase);
+    }
+
+    [Fact]
+    public void GhostConfirmPoker_AtTheGate_LetsTheTableAdvanceWithoutTheDisconnectedPlayer()
+    {
+        Room room = new("ABCD", new Random(1));
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PokerTestDriver.DriveToShowdownGate(room);
+
+        Assert.True(room.ConfirmPokerResult("user-1"));
+        Assert.Equal(GamePhase.PokerInProgress, room.Game!.GamePhase);
+        Assert.True(room.GhostConfirmPoker("user-2"));
+
+        Assert.Equal(GamePhase.MichiganRummyInProgress, room.Game.GamePhase);
+    }
+
+    private static Room CreateThreePlayerRoom(Random? random = null)
+    {
+        Room room = new("ABCD", random);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        AddReadyMember(room, "user-3", "Cy");
+        room.StartGame();
+        PokerTestDriver.DriveToMichigan(room);
+        return room;
+    }
+
     private static Room CreateStartedRoom() => CreateStartedRoom(random: null);
 
     private static Room CreateStartedRoom(Random? random)
@@ -343,6 +443,7 @@ public class RoomTests
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
+        PokerTestDriver.DriveToMichigan(room);
         return room;
     }
 
@@ -354,6 +455,7 @@ public class RoomTests
 
     private static void PlayOutRound(Room room)
     {
+        PokerTestDriver.DriveToMichigan(room);
         Game game = room.Game!;
         while (game.GamePhase == GamePhase.MichiganRummyInProgress)
         {

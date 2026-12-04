@@ -334,9 +334,21 @@ input {
   backdrop-filter: blur(2px);
   pointer-events: none;
 }
-.status-win {
+.leave-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--amber);
-  font-weight: 800;
+  background: transparent;
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+  padding: 3px 12px;
+}
+.leave-btn:hover {
+  background: rgba(255, 191, 0, 0.14);
 }
 .status-err {
   color: #ff6b6b;
@@ -651,4 +663,228 @@ input {
     background: none;
     padding: 6px 10px 10px;
   }
+}
+
+/* --- Hearts pay-card reveal --- */
+.hearts-reveal-mat {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.hearts-reveal-seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.hearts-reveal-cards {
+  display: flex;
+}
+.hearts-reveal-cards .card {
+  width: 38px;
+  height: 53px;
+  box-shadow: 0 0 18px rgba(255, 177, 92, 0.85);
+}
+.hearts-reveal-cards .card + .card {
+  margin-left: -8px;
+}
+.hearts-reveal-chip,
+.hearts-reveal-badge {
+  font-weight: 800;
+  color: #1a1526;
+  background: var(--amber);
+  border: 1px solid var(--brass);
+  border-radius: 999px;
+  padding: 2px 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.hearts-reveal-chip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+}
+.hearts-reveal-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-lt);
+  background: rgba(6, 8, 16, 0.6);
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  padding: 3px 12px;
+}
+
+.hearts-reveal-mobile {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: rgba(6, 8, 16, 0.82);
+  backdrop-filter: blur(2px);
+}
+.hearts-reveal-title {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.hearts-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hearts-reveal-name {
+  min-width: 70px;
+  font-weight: 700;
+  color: var(--brass-lt);
+}
+.hearts-reveal-row-cards {
+  display: flex;
+}
+.hearts-reveal-row-cards .card {
+  width: 34px;
+  height: 48px;
+}
+.hearts-reveal-row-cards .card + .card {
+  margin-left: -8px;
+}
+.hearts-reveal-hint:hover {
+  background: rgba(255, 191, 0, 0.14);
+}
+
+/* Poker phase */
+.poker-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  max-width: min(92%, 560px);
+  background: rgba(11, 46, 36, 0.96);
+  border: 3px solid #d9b36b;
+  border-radius: 14px;
+  color: #efe6cf;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.poker-title {
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: #d9b36b;
+  text-transform: uppercase;
+}
+.poker-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+.poker-meta {
+  display: flex;
+  gap: 16px;
+  color: #ffb15c;
+  font-weight: bold;
+}
+.poker-seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+.poker-seats li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.poker-seats li.turn {
+  background: rgba(255, 177, 92, 0.18);
+}
+.poker-seats li.folded {
+  opacity: 0.5;
+}
+.poker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+.poker-raise {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.poker-raise input {
+  width: 56px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid #d9b36b;
+  background: #0b2e24;
+  color: #efe6cf;
+}
+.poker-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 2px solid #d9b36b;
+  background: #103a2e;
+  color: #efe6cf;
+  font-weight: bold;
+  cursor: pointer;
+}
+.poker-btn:hover:not(:disabled) {
+  background: #16513e;
+}
+.poker-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.poker-btn.poker-fold {
+  border-color: #d6475a;
+}
+.poker-wait {
+  font-style: italic;
+  opacity: 0.85;
+}
+.poker-showdown-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.poker-showdown-row.winner {
+  background: rgba(255, 177, 92, 0.16);
+}
+.poker-showdown-name {
+  min-width: 72px;
+  font-weight: bold;
+}
+.poker-badge {
+  margin-left: auto;
+  color: #ffb15c;
+  font-weight: bold;
+}
+.poker-carryover {
+  color: #ffb15c;
 }

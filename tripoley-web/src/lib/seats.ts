@@ -1,5 +1,9 @@
 import type { PlayerSeatView } from "../api/contracts";
 
+export function seatName(seats: PlayerSeatView[], seatIndex: number): string {
+  return seats.find((s) => s.seatIndex === seatIndex)?.name ?? `Seat ${seatIndex + 1}`;
+}
+
 export function partitionSeats(
   seats: PlayerSeatView[],
   mySeatIndex: number | null,

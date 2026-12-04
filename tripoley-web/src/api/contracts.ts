@@ -5,11 +5,17 @@ export type ChipPoolType = "AceOfHearts" | "KingOfHearts" | "QueenOfHearts" | "J
 
 export type GamePhase = "WaitingForDeal" | "DealComplete" | "HeartsInProgress" | "PokerInProgress" | "MichiganRummyInProgress" | "GameComplete";
 
+export type PokerActionType = "Check" | "Bet" | "Call" | "Raise" | "Fold";
+
+export type PokerPhase = "SelectingCards" | "Betting" | "AwaitingConfirmation" | "Complete";
+
 export type Rank = "Two" | "Three" | "Four" | "Five" | "Six" | "Seven" | "Eight" | "Nine" | "Ten" | "Jack" | "Queen" | "King" | "Ace";
 
 export type RoomState = "Lobby" | "InProgress" | "Completed";
 
 export type RoundPhase = "AwaitingOpeningLead" | "RunInProgress" | "RunStopped" | "RoundComplete";
+
+export type SeatPresence = "Active" | "Away" | "Abandoned";
 
 export type Suit = "Clubs" | "Diamonds" | "Hearts" | "Spades";
 
@@ -26,9 +32,19 @@ export interface GameStateView {
   lastPlayedCard: CardDto | null;
   nextCard: CardDto | null;
   winnerIndex: number | null;
-  lastRoundWinner: string | null;
   pools: PoolView[];
   seats: PlayerSeatView[];
+  dealNumber: number;
+  heartsAwards: HeartsAwardView[] | null;
+  poker: PokerStateView | null;
+  pokerShowdown: PokerShowdownView | null;
+}
+
+export interface HeartsAwardView {
+  pool: ChipPoolType;
+  seatIndex: number;
+  chips: number;
+  cards: CardDto[];
 }
 
 export interface OpenRoomView {
@@ -42,7 +58,34 @@ export interface PlayerSeatView {
   name: string;
   chipCount: number;
   cardsRemaining: number;
-  isConnected: boolean;
+  presence: SeatPresence;
+}
+
+export interface PokerAwardView {
+  seatIndex: number;
+  chips: number;
+  hand: CardDto[];
+}
+
+export interface PokerSeatView {
+  seatIndex: number;
+  committed: number;
+  folded: boolean;
+  hasSelected: boolean;
+}
+
+export interface PokerShowdownView {
+  awards: PokerAwardView[];
+  carryover: number;
+}
+
+export interface PokerStateView {
+  phase: PokerPhase;
+  pot: number;
+  currentBet: number;
+  betLimit: number;
+  currentActorSeatIndex: number | null;
+  seats: PokerSeatView[];
 }
 
 export interface PoolView {
@@ -67,6 +110,8 @@ export interface SelfView {
   seatIndex: number | null;
   hand: CardDto[];
   legalPlays: CardDto[];
+  pokerSelection: CardDto[] | null;
+  legalPokerActions: PokerActionType[];
 }
 
 export const ServerEvents = {
@@ -77,9 +122,13 @@ export const ServerEvents = {
 } as const;
 
 export const HubMethods = {
+  ConfirmPokerResult: "ConfirmPokerResult",
   CreateRoom: "CreateRoom",
   JoinRoom: "JoinRoom",
+  LeaveRoom: "LeaveRoom",
   PlayCard: "PlayCard",
+  PokerAction: "PokerAction",
+  SelectPokerCards: "SelectPokerCards",
   SetReady: "SetReady",
   StartGame: "StartGame",
 } as const;
