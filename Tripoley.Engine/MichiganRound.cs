@@ -12,7 +12,7 @@ public enum RoundPhase
     RoundComplete
 }
 
-public class MichiganRound
+public class MichiganRound : IInteractiveRound
 {
     private readonly Deal _deal;
     private readonly IReadOnlyList<Hand> _hands;
@@ -22,6 +22,7 @@ public class MichiganRound
     public int? LastPlayerIndex { get; private set; }
     public int? WinnerIndex { get; private set; }
     public RoundPhase Phase { get; private set; } = RoundPhase.AwaitingOpeningLead;
+    public bool IsComplete => Phase == RoundPhase.RoundComplete;
 
     public MichiganRound(Deal deal, int firstLeaderIndex)
     {

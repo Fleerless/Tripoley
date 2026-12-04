@@ -7,6 +7,7 @@ public interface IRoomRegistry
     Room? FindByUserId(string userId);
     Room? Leave(string userId);
     IReadOnlyList<Room> OpenRooms();
+    IReadOnlyList<Room> InProgressRooms();
     void Remove(string code);
     int RemoveIdle(DateTimeOffset cutoff);
 }

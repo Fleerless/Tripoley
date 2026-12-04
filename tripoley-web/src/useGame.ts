@@ -7,6 +7,7 @@ import {
   type CardDto,
   type GameStateView,
   type OpenRoomView,
+  type PokerActionType,
   type RoomView,
   type SelfView,
 } from "./api/contracts";
@@ -23,6 +24,9 @@ export interface Game {
   setReady: (isReady: boolean) => Promise<void>;
   startGame: () => Promise<void>;
   playCard: (card: CardDto) => Promise<void>;
+  selectPokerCards: (cards: CardDto[]) => Promise<void>;
+  pokerAction: (type: PokerActionType, amount: number) => Promise<void>;
+  confirmPokerResult: () => Promise<void>;
   leaveRoom: () => Promise<void>;
 }
 
@@ -146,9 +150,27 @@ export function useGame(): Game {
     [call],
   );
 
+  const selectPokerCards = useCallback(
+    async (cards: CardDto[]) => {
+      await call((c) => c.invoke(HubMethods.SelectPokerCards, cards));
+    },
+    [call],
+  );
+
+  const pokerAction = useCallback(
+    async (type: PokerActionType, amount: number) => {
+      await call((c) => c.invoke(HubMethods.PokerAction, type, amount));
+    },
+    [call],
+  );
+
+  const confirmPokerResult = useCallback(async () => {
+    await call((c) => c.invoke(HubMethods.ConfirmPokerResult));
+  }, [call]);
+
   const leaveRoom = useCallback(async () => {
     await call((c) => c.invoke(HubMethods.LeaveRoom));
   }, [call]);
 
-  return { connected, room, gameState, hand, openRooms, error, createRoom, joinRoom, setReady, startGame, playCard, leaveRoom };
+  return { connected, room, gameState, hand, openRooms, error, createRoom, joinRoom, setReady, startGame, playCard, selectPokerCards, pokerAction, confirmPokerResult, leaveRoom };
 }

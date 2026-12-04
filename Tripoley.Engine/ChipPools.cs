@@ -23,10 +23,12 @@ public class ChipPools
     {
         foreach (ChipPoolType type in Enum.GetValues<ChipPoolType>())
         {
-            _chipPools[type] = new ChipPool(type);
+            _chipPools[type] = type == ChipPoolType.Pot ? new Pot() : new ChipPool(type);
         }
     }
     public ChipPool Get(ChipPoolType type) => _chipPools[type];
+
+    public Pot Pot => (Pot)_chipPools[ChipPoolType.Pot];
 
     public void AddAnte(Player player)
     {

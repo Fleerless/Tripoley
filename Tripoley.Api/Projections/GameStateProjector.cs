@@ -33,7 +33,41 @@ public static class GameStateProjector
             pools,
             seats,
             game.DealNumber,
-            heartsAwards);
+            heartsAwards,
+            ToPokerStateView(game),
+            ToPokerShowdownView(game));
+    }
+
+    private static PokerStateView? ToPokerStateView(Game game)
+    {
+        if (game.GamePhase != GamePhase.PokerInProgress
+            || game.CurrentPokerRound is not { } round
+            || game.CurrentDeal is not { } deal)
+        {
+            return null;
+        }
+
+        Pot pot = game.Pools.Pot;
+        var seats = deal.Seats
+            .Select((_, index) => new PokerSeatView(
+                index, pot.CommittedBy(index), round.HasFolded(index), round.SelectedCards(index) is not null))
+            .ToList();
+
+        int? actor = round.Phase == PokerPhase.Betting ? round.CurrentActorIndex : null;
+        return new PokerStateView(round.Phase, pot.ChipCount, pot.CurrentBet, round.BetLimit, actor, seats);
+    }
+
+    private static PokerShowdownView? ToPokerShowdownView(Game game)
+    {
+        if (game.GamePhase != GamePhase.PokerInProgress || game.CurrentPokerAwards is not { } awards)
+        {
+            return null;
+        }
+
+        var views = awards
+            .Select(award => new PokerAwardView(award.SeatIndex, award.Chips, award.Hand.Select(ToCardDto).ToList()))
+            .ToList();
+        return new PokerShowdownView(views, game.Pools.Pot.ChipCount);
     }
 
     private static SeatPresence PresenceOf(Game game, Guid playerId, IReadOnlyDictionary<Guid, bool>? connectedByPlayerId)
@@ -71,12 +105,18 @@ public static class GameStateProjector
     {
         var deal = game.CurrentDeal;
         int seatIndex = deal is null ? -1 : IndexOfSeat(deal, viewerId);
-        if (deal is null || seatIndex < 0) return new SelfView(null, [], []);
+        if (deal is null || seatIndex < 0) return new SelfView(null, [], [], null, []);
 
         var seat = deal.Seats[seatIndex];
         var hand = seat.Hand.Cards.Select(ToCardDto).ToList();
         var legalPlays = LegalPlays(game.CurrentMichiganRound, seat.Hand, seatIndex).Select(ToCardDto).ToList();
-        return new SelfView(seatIndex, hand, legalPlays);
+
+        IReadOnlyList<CardDto>? pokerSelection = game.GamePhase == GamePhase.PokerInProgress
+            ? game.CurrentPokerRound?.SelectedCards(seatIndex)?.Select(ToCardDto).ToList()
+            : null;
+        IReadOnlyList<PokerActionType> legalPokerActions = game.CurrentPokerRound?.LegalActions(seatIndex) ?? [];
+
+        return new SelfView(seatIndex, hand, legalPlays, pokerSelection, legalPokerActions);
     }
 
     private static int IndexOfSeat(Deal deal, Guid viewerId)
