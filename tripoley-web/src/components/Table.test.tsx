@@ -53,12 +53,43 @@ function makeGame(overrides: Partial<Game> = {}): Game {
     setReady: vi.fn(),
     startGame: vi.fn(),
     playCard: vi.fn(),
+    selectPokerCards: vi.fn(),
+    pokerAction: vi.fn(),
+    confirmPokerResult: vi.fn(),
     leaveRoom: vi.fn(),
     ...overrides,
   };
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("Table (poker)", () => {
+  it("renders the poker selection panel during the poker phase", () => {
+    setViewport(false);
+    const game = makeGame();
+    game.gameState = {
+      ...game.gameState!,
+      phase: "PokerInProgress",
+      poker: {
+        phase: "SelectingCards",
+        pot: 2,
+        currentBet: 0,
+        betLimit: 10,
+        currentActorSeatIndex: null,
+        seats: [
+          { seatIndex: 0, committed: 0, folded: false, hasSelected: false },
+          { seatIndex: 1, committed: 0, folded: false, hasSelected: false },
+        ],
+      },
+      pokerShowdown: null,
+    } as GameStateView;
+    game.hand = { seatIndex: 1, hand: myHand, legalPlays: [], pokerSelection: null, legalPokerActions: [] } as SelfView;
+
+    render(<Table game={game} />);
+
+    expect(screen.getByText(/Pick five cards/)).toBeInTheDocument();
+  });
+});
 
 describe("Table (mobile)", () => {
   it("shows opponents in the strip and the self card, excluding self from opponents", () => {

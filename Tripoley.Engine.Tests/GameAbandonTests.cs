@@ -229,6 +229,7 @@ public class GameAbandonTests
     private static void EnterMichigan(Game game, int firstLeaderIndex)
     {
         game.StartHeartsPhase();
+        game.StartPokerPhase();
         game.StartMichiganRound(firstLeaderIndex);
     }
 

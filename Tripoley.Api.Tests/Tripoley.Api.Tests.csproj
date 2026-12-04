@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <Include>[Tripoley.Api]*</Include>
-    <Exclude>[Tripoley.Api]Tripoley.Api.Contracts.*,[Tripoley.Api]Program,[Tripoley.Api]Tripoley.Api.Rooms.IdleRoomSweeper</Exclude>
+    <Exclude>[Tripoley.Api]Tripoley.Api.Contracts.*,[Tripoley.Api]Program,[Tripoley.Api]Tripoley.Api.Rooms.IdleRoomSweeper,[Tripoley.Api]Tripoley.Api.Rooms.PokerConfirmSweeper</Exclude>
   </PropertyGroup>
 
   <ItemGroup>

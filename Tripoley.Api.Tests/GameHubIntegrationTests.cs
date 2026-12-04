@@ -44,22 +44,45 @@ public sealed class GameHubIntegrationTests : IDisposable
         await bob.Connection.InvokeAsync("SetReady", true);
         await alice.Connection.InvokeAsync("StartGame");
 
+        await WaitUntil(() => alice.LatestState?.Phase == GamePhase.PokerInProgress);
+        await WaitUntil(() => alice.LatestHand is { Hand.Count: > 0 } && bob.LatestHand is { Hand.Count: > 0 });
+        Assert.NotEqual(alice.LatestHand!.Hand, bob.LatestHand!.Hand);
+
+        await DrivePokerToMichigan(alice, bob);
+
         await WaitUntil(() => alice.LatestState?.Phase == GamePhase.MichiganRummyInProgress);
         GameStateView state = alice.LatestState!;
         Assert.Equal(2, state.Seats.Count);
         Assert.All(state.Seats, seat => Assert.True(seat.CardsRemaining > 0));
 
-        await WaitUntil(() => alice.LatestHand is { Hand.Count: > 0 } && bob.LatestHand is { Hand.Count: > 0 });
         SelfView aliceHand = alice.LatestHand!;
         SelfView bobHand = bob.LatestHand!;
-        Assert.NotEqual(aliceHand.Hand, bobHand.Hand);
-
         TestClient leader = aliceHand.LegalPlays.Count > 0 ? alice : bob;
         CardDto lead = (leader == alice ? aliceHand : bobHand).LegalPlays[0];
         await leader.Connection.InvokeAsync("PlayCard", lead);
 
         await WaitUntil(() => leader.LatestState?.LastPlayedCard is not null);
         Assert.Equal(lead, leader.LatestState!.LastPlayedCard);
+    }
+
+    private static async Task DrivePokerToMichigan(TestClient a, TestClient b)
+    {
+        TestClient[] players = [a, b];
+        foreach (TestClient player in players)
+            await player.Connection.InvokeAsync("SelectPokerCards", player.LatestHand!.Hand.Take(5).ToList());
+
+        await WaitUntil(() => a.LatestState?.Poker?.Phase == PokerPhase.Betting);
+
+        while (a.LatestState?.Poker is { Phase: PokerPhase.Betting, CurrentActorSeatIndex: int actor })
+        {
+            TestClient actorClient = players.First(player => player.LatestHand!.SeatIndex == actor);
+            await actorClient.Connection.InvokeAsync("PokerAction", PokerActionType.Check, 0);
+            await WaitUntil(() => a.LatestState?.Poker?.Phase != PokerPhase.Betting
+                || a.LatestState?.Poker?.CurrentActorSeatIndex != actor);
+        }
+
+        foreach (TestClient player in players)
+            await player.Connection.InvokeAsync("ConfirmPokerResult");
     }
 
     [Fact]
@@ -75,13 +98,13 @@ public sealed class GameHubIntegrationTests : IDisposable
         await bob.Connection.InvokeAsync("SetReady", true);
         await alice.Connection.InvokeAsync("StartGame");
 
-        await WaitUntil(() => bob.LatestState?.Phase == GamePhase.MichiganRummyInProgress);
+        await WaitUntil(() => bob.LatestState?.Phase == GamePhase.PokerInProgress);
 
         await alice.Connection.DisposeAsync();
         await WaitUntil(() => bob.LatestState!.Seats.Single(seat => seat.Name == "Alice").Presence == SeatPresence.Away);
 
         await using TestClient reconnected = await ConnectAsync(aliceId);
-        await WaitUntil(() => reconnected.LatestState?.Phase == GamePhase.MichiganRummyInProgress);
+        await WaitUntil(() => reconnected.LatestState?.Phase == GamePhase.PokerInProgress);
         await WaitUntil(() => reconnected.LatestHand is { Hand.Count: > 0 });
 
         await WaitUntil(() => bob.LatestState!.Seats.Single(seat => seat.Name == "Alice").Presence == SeatPresence.Active);

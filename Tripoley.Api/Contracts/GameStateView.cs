@@ -13,5 +13,7 @@ public sealed record GameStateView(
     IReadOnlyList<PoolView> Pools,
     IReadOnlyList<PlayerSeatView> Seats,
     int DealNumber,
-    IReadOnlyList<HeartsAwardView>? HeartsAwards
+    IReadOnlyList<HeartsAwardView>? HeartsAwards,
+    PokerStateView? Poker,
+    PokerShowdownView? PokerShowdown
 );

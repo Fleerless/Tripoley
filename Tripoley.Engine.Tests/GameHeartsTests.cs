@@ -49,11 +49,12 @@ public class GameHeartsTests
     }
 
     [Fact]
-    public void StartMichiganRound_AfterTheHeartsPhase_StartsTheRound()
+    public void StartMichiganRound_AfterThePokerPhase_StartsTheRound()
     {
         Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
         Game game = CreateDealtGame(players);
         game.StartHeartsPhase();
+        game.StartPokerPhase();
 
         game.StartMichiganRound(firstLeaderIndex: 1);
 
@@ -73,6 +74,7 @@ public class GameHeartsTests
 
         ReplaceHands(game, [new Card(Suit.Clubs, Rank.King)], [new Card(Suit.Hearts, Rank.Two)]);
         game.StartHeartsPhase();
+        game.StartPokerPhase();
         game.StartMichiganRound(firstLeaderIndex: 1);
         Assert.True(game.TryPlayCard(1, new Card(Suit.Hearts, Rank.Two)));
         Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);

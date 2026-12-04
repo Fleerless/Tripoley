@@ -45,6 +45,10 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null) : IR
     {
         return _rooms.Values.Where(room => room.State == RoomState.Lobby).ToList();
     }
+    public IReadOnlyList<Room> InProgressRooms()
+    {
+        return _rooms.Values.Where(room => room.State == RoomState.InProgress).ToList();
+    }
     public void Remove(string code)
     {
         if (_rooms.TryRemove(code, out var room))

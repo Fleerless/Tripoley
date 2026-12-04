@@ -6,6 +6,7 @@ import { useHeartsReveal } from "../useHeartsReveal";
 import { CenterPile } from "./CenterPile";
 import { HandDock } from "./HandDock";
 import { HeartsReveal } from "./HeartsReveal";
+import { PokerPanel } from "./PokerPanel";
 import { Pools } from "./Pools";
 import { Seat } from "./Seat";
 import { SeatChip } from "./SeatChip";
@@ -34,6 +35,7 @@ export function Table({ game }: { game: Game }) {
           <div className="mobile-center">
             <Pools pools={gs?.pools ?? []} className="board-mobile" />
             <CenterPile card={gs?.lastPlayedCard ?? null} />
+            <PokerPanel game={game} />
             <AnimatePresence>
               {reveal.awards && (
                 <HeartsReveal
@@ -70,6 +72,7 @@ export function Table({ game }: { game: Game }) {
       <div className="mat">
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
+        <PokerPanel game={game} />
 
         {ordered.map((seat, i) => {
           const isSelf = seat.seatIndex === mySeatIndex;

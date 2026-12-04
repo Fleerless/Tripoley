@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Tripoley.Api.Rooms;
 using Tripoley.Api.Contracts;
-using Tripoley.Api.Projections;
 using Tripoley.Engine;
 
 [Authorize]
@@ -107,6 +106,33 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
             await BroadcastGameProgress(room);
     }
 
+    public async Task SelectPokerCards(IReadOnlyList<CardDto> cards)
+    {
+        var room = GetRoomOrThrow();
+        var selection = cards.Select(card => new Card(card.Suit, card.Rank)).ToList();
+        if (!room.TrySelectPokerCards(UserId, selection))
+            throw new HubException("That selection isn't legal right now.");
+
+        await BroadcastGameState(room);
+    }
+
+    public async Task PokerAction(PokerActionType type, int amount)
+    {
+        var room = GetRoomOrThrow();
+        if (!room.TryPokerAction(UserId, type, amount))
+            throw new HubException("That move isn't legal right now.");
+
+        await BroadcastGameState(room);
+    }
+
+    public async Task ConfirmPokerResult()
+    {
+        var room = GetRoomOrThrow();
+        room.ConfirmPokerResult(UserId);
+
+        await BroadcastGameState(room);
+    }
+
     public async Task LeaveRoom()
     {
         var room = roomRegistry.Leave(UserId)
@@ -134,6 +160,7 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         if (room is not null)
         {
             room.MarkDisconnected(UserId);
+            room.GhostConfirmPoker(UserId);
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
             logger.LogInformation("User {UserId} disconnected from room {RoomCode}; seat kept for reconnect.", UserId, room.Code);
 
@@ -188,21 +215,5 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
             await BroadcastLobby(room);
     }
 
-    private async Task BroadcastGameState(Room room)
-    {
-        var (state, hands) = room.ReadGame((game, members) =>
-        {
-            var connected = members.ToDictionary(member => member.Player.Id, member => member.IsConnected);
-            var stateView = GameStateProjector.ToGameStateView(game, connected);
-            var handViews = members
-                .Select(member => (member.UserId, View: GameStateProjector.ToSelfView(game, member.Player.Id)))
-                .ToList();
-            return (stateView, handViews);
-        });
-
-        await Clients.Group(room.Code).SendAsync(ClientEvents.GameStateUpdated, state);
-
-        foreach (var (userId, view) in hands)
-            await Clients.User(userId).SendAsync(ClientEvents.HandUpdated, view);
-    }
+    private Task BroadcastGameState(Room room) => GameBroadcaster.BroadcastGameStateAsync(Clients, room);
 }

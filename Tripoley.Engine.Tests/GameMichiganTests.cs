@@ -187,6 +187,7 @@ public class GameMichiganTests
     private static void EnterMichigan(Game game, int? firstLeaderIndex = null)
     {
         game.StartHeartsPhase();
+        game.StartPokerPhase();
         if (firstLeaderIndex is int leader)
         {
             game.StartMichiganRound(leader);

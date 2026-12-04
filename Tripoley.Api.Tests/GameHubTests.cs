@@ -70,6 +70,7 @@ public class GameHubTests
         room.SetReady("c0", true);
         room.SetReady("c1", true);
         Assert.True(room.StartGame());
+        PokerTestDriver.DriveToMichigan(room);
         return room;
     }
 
@@ -313,7 +314,7 @@ public class GameHubTests
         await hub.StartGame();
 
         GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
-        Assert.Equal(GamePhase.MichiganRummyInProgress, state.Phase);
+        Assert.Equal(GamePhase.PokerInProgress, state.Phase);
         SelfView alice = LastMessage<SelfView>(clients.User("c0"), ClientEvents.HandUpdated);
         SelfView bob = LastMessage<SelfView>(clients.User("c1"), ClientEvents.HandUpdated);
         Assert.NotEmpty(alice.Hand);
@@ -379,6 +380,51 @@ public class GameHubTests
         Assert.Equal(RoomState.Completed, lobby.State);
     }
 
+    [Fact]
+    public async Task SelectPokerCards_WithFiveCardsFromTheHand_IsAccepted()
+    {
+        var registry = new InMemoryRoomRegistry();
+        Room room = StartedPokerRoom(registry);
+        Seat seat = room.Game!.CurrentDeal!.Seats[0];
+        var five = seat.Hand.Cards.Take(5).Select(card => new CardDto(card.Suit, card.Rank)).ToList();
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await hub.SelectPokerCards(five);
+
+        Assert.NotNull(room.Game.CurrentPokerRound!.SelectedCards(0));
+    }
+
+    [Fact]
+    public async Task SelectPokerCards_WithAnIllegalSelection_Throws()
+    {
+        var registry = new InMemoryRoomRegistry();
+        StartedPokerRoom(registry);
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.SelectPokerCards([new CardDto(Suit.Clubs, Rank.Two)]));
+    }
+
+    [Fact]
+    public async Task PokerAction_DuringCardSelection_Throws()
+    {
+        var registry = new InMemoryRoomRegistry();
+        StartedPokerRoom(registry);
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.PokerAction(PokerActionType.Check, 0));
+    }
+
+    private static Room StartedPokerRoom(IRoomRegistry registry)
+    {
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        room.AddMember("c1", "Bob");
+        room.SetReady("c0", true);
+        room.SetReady("c1", true);
+        Assert.True(room.StartGame());
+        return room;
+    }
+
     private static Room ThreePlayerStartedRoom(IRoomRegistry registry)
     {
         var room = registry.Create();
@@ -388,6 +434,7 @@ public class GameHubTests
             room.SetReady(id, true);
         }
         Assert.True(room.StartGame());
+        PokerTestDriver.DriveToMichigan(room);
         return room;
     }
 }

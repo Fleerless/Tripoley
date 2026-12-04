@@ -5,6 +5,10 @@ export type ChipPoolType = "AceOfHearts" | "KingOfHearts" | "QueenOfHearts" | "J
 
 export type GamePhase = "WaitingForDeal" | "DealComplete" | "HeartsInProgress" | "PokerInProgress" | "MichiganRummyInProgress" | "GameComplete";
 
+export type PokerActionType = "Check" | "Bet" | "Call" | "Raise" | "Fold";
+
+export type PokerPhase = "SelectingCards" | "Betting" | "AwaitingConfirmation" | "Complete";
+
 export type Rank = "Two" | "Three" | "Four" | "Five" | "Six" | "Seven" | "Eight" | "Nine" | "Ten" | "Jack" | "Queen" | "King" | "Ace";
 
 export type RoomState = "Lobby" | "InProgress" | "Completed";
@@ -32,6 +36,8 @@ export interface GameStateView {
   seats: PlayerSeatView[];
   dealNumber: number;
   heartsAwards: HeartsAwardView[] | null;
+  poker: PokerStateView | null;
+  pokerShowdown: PokerShowdownView | null;
 }
 
 export interface HeartsAwardView {
@@ -53,6 +59,33 @@ export interface PlayerSeatView {
   chipCount: number;
   cardsRemaining: number;
   presence: SeatPresence;
+}
+
+export interface PokerAwardView {
+  seatIndex: number;
+  chips: number;
+  hand: CardDto[];
+}
+
+export interface PokerSeatView {
+  seatIndex: number;
+  committed: number;
+  folded: boolean;
+  hasSelected: boolean;
+}
+
+export interface PokerShowdownView {
+  awards: PokerAwardView[];
+  carryover: number;
+}
+
+export interface PokerStateView {
+  phase: PokerPhase;
+  pot: number;
+  currentBet: number;
+  betLimit: number;
+  currentActorSeatIndex: number | null;
+  seats: PokerSeatView[];
 }
 
 export interface PoolView {
@@ -77,6 +110,8 @@ export interface SelfView {
   seatIndex: number | null;
   hand: CardDto[];
   legalPlays: CardDto[];
+  pokerSelection: CardDto[] | null;
+  legalPokerActions: PokerActionType[];
 }
 
 export const ServerEvents = {
@@ -87,10 +122,13 @@ export const ServerEvents = {
 } as const;
 
 export const HubMethods = {
+  ConfirmPokerResult: "ConfirmPokerResult",
   CreateRoom: "CreateRoom",
   JoinRoom: "JoinRoom",
   LeaveRoom: "LeaveRoom",
   PlayCard: "PlayCard",
+  PokerAction: "PokerAction",
+  SelectPokerCards: "SelectPokerCards",
   SetReady: "SetReady",
   StartGame: "StartGame",
 } as const;
