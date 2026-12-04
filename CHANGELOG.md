@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.4](https://github.com/Fleerless/Tripoley/compare/v0.1.3...v0.1.4) (2026-12-04)
+
+
+### Features
+
+* add Hearts pay-card phase (engine, API, reveal UI) ([1d7a889](https://github.com/Fleerless/Tripoley/commit/1d7a889774e63fd3d50dc568b84cefd3fa0e465c))
+* add Hearts phase ([0c7c091](https://github.com/Fleerless/Tripoley/commit/0c7c091f020707de8a6b2e324fbcebdb6d4ddf02))
+* add leave game button with server-authoritative abandon ([feb1361](https://github.com/Fleerless/Tripoley/commit/feb13615507785060ea4c6156b3daaad18c1ca36))
+* add leave game button with server-authoritative abandon ([765a5bb](https://github.com/Fleerless/Tripoley/commit/765a5bb372df75f80eb19477b2120c8281fa3cd5)), closes [#43](https://github.com/Fleerless/Tripoley/issues/43)
+* add Poker phase (engine, API, SignalR, React UI) ([511c7f4](https://github.com/Fleerless/Tripoley/commit/511c7f4aeeeed3b48c23c24cc0de5a016fc3aa41))
+* add Poker phase (engine, API, SignalR, React UI) ([cd2d999](https://github.com/Fleerless/Tripoley/commit/cd2d9997dac4a1fdcdbcfe0b39ce38e297f3cf4b))
+
 ## [0.1.3](https://github.com/Fleerless/Tripoley/compare/v0.1.2...v0.1.3) (2026-11-19)
 
 
