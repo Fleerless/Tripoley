@@ -3,11 +3,6 @@ using Tripoley.Engine;
 
 namespace Tripoley.Api.Tests;
 
-/// <summary>
-/// Plays a room's poker phase straight through to the Michigan round: every seat separates
-/// the first five cards of its hand, the table checks the pot down, and everyone confirms
-/// the showdown. Used by tests that only care about reaching the Michigan phase.
-/// </summary>
 internal static class PokerTestDriver
 {
     public static void DriveToMichigan(Room room)

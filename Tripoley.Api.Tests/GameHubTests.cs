@@ -314,7 +314,6 @@ public class GameHubTests
         await hub.StartGame();
 
         GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
-        // StartGame deals and opens the Poker phase; Michigan follows once poker resolves.
         Assert.Equal(GamePhase.PokerInProgress, state.Phase);
         SelfView alice = LastMessage<SelfView>(clients.User("c0"), ClientEvents.HandUpdated);
         SelfView bob = LastMessage<SelfView>(clients.User("c1"), ClientEvents.HandUpdated);

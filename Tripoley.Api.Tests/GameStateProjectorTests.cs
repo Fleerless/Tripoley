@@ -155,7 +155,7 @@ public class GameStateProjectorTests
 
         Assert.NotNull(view.Poker);
         Assert.Equal(PokerPhase.Betting, view.Poker!.Phase);
-        Assert.Equal(8, view.Poker.Pot);            // three antes + the five-chip bet
+        Assert.Equal(8, view.Poker.Pot);
         Assert.Equal(5, view.Poker.CurrentBet);
         Assert.Equal(5, view.Poker.Seats[actor].Committed);
         Assert.NotEqual(actor, view.Poker.CurrentActorSeatIndex);
@@ -176,7 +176,6 @@ public class GameStateProjectorTests
         Assert.Equal(3, view.PokerShowdown!.Awards.Count);
         Assert.All(view.PokerShowdown.Awards, award => Assert.Equal(5, award.Hand.Count));
         Assert.Equal(game.Pools.Pot.ChipCount, view.PokerShowdown.Carryover);
-        // Three antes are either paid to winners or left as the carried-over remainder.
         Assert.Equal(3, view.PokerShowdown.Awards.Sum(award => award.Chips) + view.PokerShowdown.Carryover);
     }
 

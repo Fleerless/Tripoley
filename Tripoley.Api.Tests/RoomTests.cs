@@ -282,7 +282,6 @@ public class RoomTests
 
         Assert.True(advanced);
         Assert.Equal(RoomState.InProgress, room.State);
-        // A fresh deal now opens in the Poker phase; Michigan starts once poker resolves.
         Assert.Equal(GamePhase.PokerInProgress, room.Game.GamePhase);
         Assert.NotNull(room.Game.CurrentPokerRound);
     }
@@ -402,7 +401,7 @@ public class RoomTests
         PokerTestDriver.DriveToShowdownGate(room);
         Assert.Equal(PokerPhase.AwaitingConfirmation, room.Game!.CurrentPokerRound!.Phase);
 
-        Assert.False(room.ForcePokerConfirmIfExpired());   // deadline not yet reached
+        Assert.False(room.ForcePokerConfirmIfExpired());
         time.Advance(TimeSpan.FromSeconds(31));
         Assert.True(room.ForcePokerConfirmIfExpired());
 
@@ -419,7 +418,7 @@ public class RoomTests
         PokerTestDriver.DriveToShowdownGate(room);
 
         Assert.True(room.ConfirmPokerResult("user-1"));
-        Assert.Equal(GamePhase.PokerInProgress, room.Game!.GamePhase);   // still waiting on user-2
+        Assert.Equal(GamePhase.PokerInProgress, room.Game!.GamePhase);
         Assert.True(room.GhostConfirmPoker("user-2"));
 
         Assert.Equal(GamePhase.MichiganRummyInProgress, room.Game.GamePhase);

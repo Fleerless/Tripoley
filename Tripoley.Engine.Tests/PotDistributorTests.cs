@@ -7,8 +7,8 @@ public class PotDistributorTests
     {
         var contenders = new Dictionary<int, PokerHandRank>
         {
-            [0] = Rank("Ah Ad Ac As Kh"),   // four of a kind
-            [2] = Rank("2c 5c 9c Jc Kc"),   // flush
+            [0] = Rank("Ah Ad Ac As Kh"),
+            [2] = Rank("2c 5c 9c Jc Kc"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 9, contenders);
@@ -21,10 +21,9 @@ public class PotDistributorTests
     [Fact]
     public void Distribute_FoldedContributionsAreAlreadyInTheTotal_AndGoToTheWinner()
     {
-        // The caller folds the pot total in; folded seats simply are not contenders.
         var contenders = new Dictionary<int, PokerHandRank>
         {
-            [1] = Rank("Th Jd Qs Kc Ah"),   // ace-high straight, only contender
+            [1] = Rank("Th Jd Qs Kc Ah"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 12, contenders);
@@ -39,7 +38,7 @@ public class PotDistributorTests
         var contenders = new Dictionary<int, PokerHandRank>
         {
             [0] = Rank("Ah Kh Qh Jc 9d"),
-            [1] = Rank("As Ks Qs Jd 9c"),   // identical ranks, exact tie
+            [1] = Rank("As Ks Qs Jd 9c"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 8, contenders);
@@ -55,7 +54,7 @@ public class PotDistributorTests
         var contenders = new Dictionary<int, PokerHandRank>
         {
             [0] = Rank("Ah Kh Qh Jc 9d"),
-            [3] = Rank("As Ks Qs Jd 9c"),   // exact tie
+            [3] = Rank("As Ks Qs Jd 9c"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 9, contenders);
@@ -72,7 +71,7 @@ public class PotDistributorTests
         {
             [0] = Rank("Ah Kh Qh Jc 9d"),
             [1] = Rank("As Ks Qs Jd 9c"),
-            [2] = Rank("Ad Kd Qd Jh 9s"),   // all identical ranks
+            [2] = Rank("Ad Kd Qd Jh 9s"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 11, contenders);
@@ -86,9 +85,9 @@ public class PotDistributorTests
     {
         var contenders = new Dictionary<int, PokerHandRank>
         {
-            [0] = Rank("Kh Kd Qh Jc 9d"),   // pair of kings
-            [1] = Rank("Ks Kc Qs Jd 9c"),   // pair of kings, same kickers (tied best)
-            [2] = Rank("2c 3d 5s 7h 9h"),   // high card, loses
+            [0] = Rank("Kh Kd Qh Jc 9d"),
+            [1] = Rank("Ks Kc Qs Jd 9c"),
+            [2] = Rank("2c 3d 5s 7h 9h"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 10, contenders);
@@ -106,7 +105,7 @@ public class PotDistributorTests
         {
             [0] = Rank("Ah Kh Qh Jc 9d"),
             [1] = Rank("As Ks Qs Jd 9c"),
-            [2] = Rank("Ad Kd Qd Jh 9s"),   // three-way exact tie, pot of 2 cannot split
+            [2] = Rank("Ad Kd Qd Jh 9s"),
         };
 
         PotDistribution result = PotDistributor.Distribute(potTotal: 2, contenders);

@@ -44,7 +44,6 @@ public sealed class GameHubIntegrationTests : IDisposable
         await bob.Connection.InvokeAsync("SetReady", true);
         await alice.Connection.InvokeAsync("StartGame");
 
-        // The deal opens in the Poker phase, with each player holding a distinct private hand.
         await WaitUntil(() => alice.LatestState?.Phase == GamePhase.PokerInProgress);
         await WaitUntil(() => alice.LatestHand is { Hand.Count: > 0 } && bob.LatestHand is { Hand.Count: > 0 });
         Assert.NotEqual(alice.LatestHand!.Hand, bob.LatestHand!.Hand);

@@ -41,7 +41,7 @@ public class PotTests
         pot.Commit(loser, 0, 5);
         pot.Commit(winner, 1, 5);
 
-        pot.Award(winner, 9);   // split-style payout leaving a one-chip carryover
+        pot.Award(winner, 9);
 
         Assert.Equal(104, winner.ChipCount);
         Assert.Equal(1, pot.ChipCount);

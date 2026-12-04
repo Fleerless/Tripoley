@@ -69,9 +69,9 @@ public class PokerRoundTests
     }
 
     [Theory]
-    [InlineData("2c 3c 4c 5c")]        // too few
-    [InlineData("2c 3c 4c 5c 6c 7c")]  // too many
-    [InlineData("2c 3c 4c 5c 5c")]     // duplicate
+    [InlineData("2c 3c 4c 5c")]
+    [InlineData("2c 3c 4c 5c 6c 7c")]
+    [InlineData("2c 3c 4c 5c 5c")]
     public void TrySelectCards_WhenNotFiveDistinctCards_Rejected(string cards)
     {
         (Deal deal, _, ChipPools pools) = CreateContext(100, 100);
@@ -156,7 +156,7 @@ public class PokerRoundTests
         Assert.True(round.TryAction(0, PokerActionType.Bet, 5));
         Assert.True(round.TryAction(1, PokerActionType.Raise, 5));
         Assert.True(round.TryAction(2, PokerActionType.Call));
-        Assert.Equal(PokerPhase.Betting, round.Phase);   // back to seat 0, who owes the raise
+        Assert.Equal(PokerPhase.Betting, round.Phase);
         Assert.True(round.TryAction(0, PokerActionType.Call));
 
         Assert.Equal(PokerPhase.AwaitingConfirmation, round.Phase);
@@ -224,9 +224,9 @@ public class PokerRoundTests
     {
         (Deal deal, _, ChipPools pools) = CreateContext(100, 100, 100);
         PokerRound round = new PokerRound(deal, pools.Pot, 0, 10);
-        SelectFor(round, deal, 0, "Kh Kd 2s 7c 9h");   // pair of kings
-        SelectFor(round, deal, 1, "4d 5h 6s 7s 8d");   // straight, best
-        SelectFor(round, deal, 2, "Ah Qd 9s 7h 2c");   // high card
+        SelectFor(round, deal, 0, "Kh Kd 2s 7c 9h");
+        SelectFor(round, deal, 1, "4d 5h 6s 7s 8d");
+        SelectFor(round, deal, 2, "Ah Qd 9s 7h 2c");
 
         round.TryAction(0, PokerActionType.Check);
         round.TryAction(1, PokerActionType.Check);
@@ -241,9 +241,9 @@ public class PokerRoundTests
     {
         (Deal deal, _, ChipPools pools) = CreateContext(100, 100, 100);
         PokerRound round = new PokerRound(deal, pools.Pot, firstActorIndex: 2, betLimit: 10);
-        SelectFor(round, deal, 0, "As Ks Qs Jd 9c");   // ties with seat 2
-        SelectFor(round, deal, 1, "2c 3d 5s 7h 8h");   // loses
-        SelectFor(round, deal, 2, "Ah Kh Qh Jc 9d");   // ties with seat 0
+        SelectFor(round, deal, 0, "As Ks Qs Jd 9c");
+        SelectFor(round, deal, 1, "2c 3d 5s 7h 8h");
+        SelectFor(round, deal, 2, "Ah Kh Qh Jc 9d");
 
         round.TryAction(2, PokerActionType.Check);
         round.TryAction(0, PokerActionType.Check);
@@ -290,7 +290,7 @@ public class PokerRoundTests
 
         round.Confirm(0);
         round.Confirm(2);
-        Assert.Equal(PokerPhase.AwaitingConfirmation, round.Phase);   // folded seat 1 still owes an ack
+        Assert.Equal(PokerPhase.AwaitingConfirmation, round.Phase);
         round.Confirm(1);
 
         Assert.Equal(PokerPhase.Complete, round.Phase);
@@ -328,7 +328,7 @@ public class PokerRoundTests
         PokerRound round = new PokerRound(deal, pools.Pot, 0, 10);
         SelectFor(round, deal, 0, "2c 3c 4c 5c 6c");
         SelectFor(round, deal, 1, "2d 3d 4d 5d 6d");
-        Assert.Equal(PokerPhase.SelectingCards, round.Phase);   // seat 2 has not selected
+        Assert.Equal(PokerPhase.SelectingCards, round.Phase);
 
         ClearHand(deal, 2);
         round.ReevaluateAfterAbandon();

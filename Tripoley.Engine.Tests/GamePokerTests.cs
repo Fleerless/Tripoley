@@ -46,14 +46,13 @@ public class GamePokerTests
     [Fact]
     public void Poker_ContestedShowdown_SettlesThenWaitsForAcksBeforeMichigan()
     {
-        string[] hands = ["Ks Kd 2c 7c 9c", "4d 5s 6s 7s 8d"];   // seat 0 pair, seat 1 straight
+        string[] hands = ["Ks Kd 2c 7c 9c", "4d 5s 6s 7s 8d"];
         Game game = EnterPoker(CreatePlayers(2), hands);
         SelectAll(game, hands);
 
         Assert.True(game.TryPokerAction(1, PokerActionType.Check));
         Assert.True(game.TryPokerAction(0, PokerActionType.Check));
 
-        // Pot settled at betting close, but Michigan waits behind the confirmation gate.
         Assert.Equal(GamePhase.PokerInProgress, game.GamePhase);
         Assert.Null(game.CurrentMichiganRound);
         Assert.NotNull(game.CurrentPokerAwards);
@@ -68,7 +67,6 @@ public class GamePokerTests
     [Fact]
     public void Poker_OnATie_MichiganLeadsFromTheFirstTiedSeatClockwiseOfDealerLeft()
     {
-        // Seats 0 and 2 tie for best; the dealer is seat 0 so betting and the lead scan start at seat 1.
         string[] hands = ["As Ks Qs Jd 9c", "2c 3d 5s 7d 8c", "Ad Kd Qd Js 9h"];
         Game game = EnterPoker(CreatePlayers(3), hands);
         SelectAll(game, hands);
@@ -77,7 +75,6 @@ public class GamePokerTests
         game.TryPokerAction(2, PokerActionType.Check);
         game.TryPokerAction(0, PokerActionType.Check);
 
-        // Pot held three antes; a two-way split pays one each and the odd chip carries over.
         Assert.Equal(1, game.Pools.Pot.ChipCount);
         Assert.Equal(2, game.CurrentPokerAwards!.Sum(award => award.Chips));
 
@@ -105,7 +102,6 @@ public class GamePokerTests
         Assert.Equal(1, game.CurrentMichiganRound!.CurrentLeaderIndex);
         Assert.Null(game.CurrentPokerAwards);
         Assert.Equal(0, game.Pools.Pot.ChipCount);
-        // Seat 1: 100 - 9 ante - 5 bet + 8 pot = 94.
         Assert.Equal(94, players[1].ChipCount);
     }
 
