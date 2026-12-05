@@ -20,6 +20,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
 builder.Services.AddHostedService<PokerConfirmSweeper>();
+builder.Services.AddHostedService<DealTransitionSweeper>();
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.AddOptions<JwtOptions>()

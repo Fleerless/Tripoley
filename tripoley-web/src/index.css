@@ -665,6 +665,68 @@ input {
   }
 }
 
+.mute-toggle {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 9;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* --- Deal transition animation --- */
+.deal-animation {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.deal-animation-mat .deal-card {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.deal-animation-mobile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.deal-animation-fan {
+  display: flex;
+}
+
+.deal-animation-fan .deal-card + .deal-card {
+  margin-left: -1.1rem;
+}
+
+.deal-animation-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffe6c7;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+.deal-animation-mobile .deal-animation-label {
+  position: static;
+  transform: none;
+}
+
 /* --- Hearts pay-card reveal --- */
 .hearts-reveal-mat {
   position: absolute;

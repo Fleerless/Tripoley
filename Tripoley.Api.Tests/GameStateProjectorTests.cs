@@ -234,13 +234,14 @@ public class GameStateProjectorTests
 
     private static Room PokerRoom(int players)
     {
-        Room room = new("ABCD", new Random(1));
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
         for (int seat = 0; seat < players; seat++)
         {
             room.AddMember($"u{seat}", $"P{seat}");
             room.SetReady($"u{seat}", true);
         }
         room.StartGame();
+        PokerTestDriver.DriveThroughDealTransition(room);
         return room;
     }
 
