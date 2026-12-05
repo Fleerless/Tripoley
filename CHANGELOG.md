@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.5](https://github.com/Fleerless/Tripoley/compare/v0.1.4...v0.1.5) (2026-12-05)
+
+
+### Features
+
+* add a leave room button to the lobby ([feedb14](https://github.com/Fleerless/Tripoley/commit/feedb145757786e7e04acd6619c2130109c54c3d))
+* server-paced deal transition with animation and shuffle sound ([cf8dbea](https://github.com/Fleerless/Tripoley/commit/cf8dbead664c50c63f59cbac8aa94fc4e2bf9824))
+* server-paced deal transition with animation and shuffle sound ([57ebf97](https://github.com/Fleerless/Tripoley/commit/57ebf9774bb66d2ff9bda0683ca6df5ea55c9cd3))
+
 ## [0.1.4](https://github.com/Fleerless/Tripoley/compare/v0.1.3...v0.1.4) (2026-12-04)
 
 
