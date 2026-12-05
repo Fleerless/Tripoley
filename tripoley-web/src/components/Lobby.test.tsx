@@ -75,6 +75,15 @@ describe("Lobby", () => {
     expect(startGame).toHaveBeenCalledOnce();
   });
 
+  it("leaves the room through the hub", async () => {
+    const leaveRoom = vi.fn();
+    render(<Lobby game={makeGame({ leaveRoom })} room={room([member("Jeff", false)])} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /leave room/i }));
+
+    expect(leaveRoom).toHaveBeenCalledOnce();
+  });
+
   it("shows an away member and keeps start disabled while they are gone", () => {
     render(
       <Lobby
