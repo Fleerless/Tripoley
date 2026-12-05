@@ -46,6 +46,10 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
         {!canStart && (
           <p className="muted">need at least two players, all marked ready</p>
         )}
+
+        <button className="leave-btn lobby-leave" onClick={() => game.leaveRoom()}>
+          leave room
+        </button>
       </div>
     </div>
   );

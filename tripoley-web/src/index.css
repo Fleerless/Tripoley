@@ -350,6 +350,10 @@ input {
 .leave-btn:hover {
   background: rgba(255, 191, 0, 0.14);
 }
+.lobby-leave {
+  display: block;
+  margin: 1rem auto 0;
+}
 .status-err {
   color: #ff6b6b;
 }
