@@ -2,8 +2,9 @@ import { AnimatePresence, LayoutGroup } from "motion/react";
 import type { Game } from "../useGame";
 import { orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
 import { useIsMobile } from "../useIsMobile";
-import { useHeartsReveal } from "../useHeartsReveal";
+import { useMuted, useShuffleSound } from "../sound";
 import { CenterPile } from "./CenterPile";
+import { DealAnimation } from "./DealAnimation";
 import { HandDock } from "./HandDock";
 import { HeartsReveal } from "./HeartsReveal";
 import { PokerPanel } from "./PokerPanel";
@@ -15,13 +16,26 @@ export function Table({ game }: { game: Game }) {
   const gs = game.gameState;
   const mySeatIndex = game.hand?.seatIndex ?? null;
   const isMobile = useIsMobile();
-  const reveal = useHeartsReveal(gs);
+  const { muted, toggleMuted } = useMuted();
+  useShuffleSound(gs?.phase, muted);
+
+  const muteButton = (
+    <button
+      type="button"
+      className="mute-toggle"
+      onClick={toggleMuted}
+      aria-label={muted ? "Unmute" : "Mute"}
+    >
+      {muted ? "🔇" : "🔊"}
+    </button>
+  );
 
   if (isMobile) {
     const { opponents, self } = partitionSeats(gs?.seats ?? [], mySeatIndex);
     return (
       <LayoutGroup>
         <div className="table-mobile">
+          {muteButton}
           <div className="opp-strip">
             {opponents.map((seat) => (
               <SeatChip
@@ -37,13 +51,15 @@ export function Table({ game }: { game: Game }) {
             <CenterPile card={gs?.lastPlayedCard ?? null} />
             <PokerPanel game={game} />
             <AnimatePresence>
-              {reveal.awards && (
+              {gs?.phase === "DealComplete" && (
+                <DealAnimation seats={gs.seats} mySeatIndex={mySeatIndex} variant="mobile" />
+              )}
+              {gs?.phase === "HeartsInProgress" && gs.heartsAwards && (
                 <HeartsReveal
-                  awards={reveal.awards}
-                  seats={gs?.seats ?? []}
+                  awards={gs.heartsAwards}
+                  seats={gs.seats}
                   mySeatIndex={mySeatIndex}
                   variant="mobile"
-                  onSkip={reveal.skip}
                 />
               )}
             </AnimatePresence>
@@ -70,6 +86,7 @@ export function Table({ game }: { game: Game }) {
   return (
     <LayoutGroup>
       <div className="mat">
+        {muteButton}
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
         <PokerPanel game={game} />
@@ -91,13 +108,15 @@ export function Table({ game }: { game: Game }) {
         })}
 
         <AnimatePresence>
-          {reveal.awards && (
+          {gs?.phase === "DealComplete" && (
+            <DealAnimation seats={gs.seats} mySeatIndex={mySeatIndex} variant="mat" />
+          )}
+          {gs?.phase === "HeartsInProgress" && gs.heartsAwards && (
             <HeartsReveal
-              awards={reveal.awards}
-              seats={gs?.seats ?? []}
+              awards={gs.heartsAwards}
+              seats={gs.seats}
               mySeatIndex={mySeatIndex}
               variant="mat"
-              onSkip={reveal.skip}
             />
           )}
         </AnimatePresence>

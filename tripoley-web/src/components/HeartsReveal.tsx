@@ -31,7 +31,7 @@ interface HeartsRevealProps {
   seats: PlayerSeatView[];
   mySeatIndex: number | null;
   variant: "mat" | "mobile";
-  onSkip: () => void;
+  onSkip?: () => void;
 }
 
 export function HeartsReveal({ awards, seats, mySeatIndex, variant, onSkip }: HeartsRevealProps) {
@@ -53,7 +53,7 @@ export function HeartsReveal({ awards, seats, mySeatIndex, variant, onSkip }: He
             <span className="hearts-reveal-badge">+{w.chips}</span>
           </div>
         ))}
-        <div className="hearts-reveal-hint">tap to skip</div>
+        {onSkip && <div className="hearts-reveal-hint">tap to skip</div>}
       </div>
     );
   }
@@ -96,9 +96,11 @@ export function HeartsReveal({ awards, seats, mySeatIndex, variant, onSkip }: He
           </div>
         );
       })}
-      <button type="button" className="hearts-reveal-hint" onClick={onSkip}>
-        click to skip
-      </button>
+      {onSkip && (
+        <button type="button" className="hearts-reveal-hint" onClick={onSkip}>
+          click to skip
+        </button>
+      )}
     </div>
   );
 }

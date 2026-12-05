@@ -91,6 +91,30 @@ describe("Table (poker)", () => {
   });
 });
 
+describe("Table (deal transition)", () => {
+  it("plays the deal animation during the DealComplete beat", () => {
+    setViewport(false);
+    const game = makeGame();
+    game.gameState = { ...game.gameState!, phase: "DealComplete", heartsAwards: null } as GameStateView;
+    render(<Table game={game} />);
+    expect(screen.getByText("New deal")).toBeInTheDocument();
+  });
+
+  it("reveals the hearts payouts during the HeartsInProgress beat", () => {
+    setViewport(false);
+    const game = makeGame();
+    game.gameState = {
+      ...game.gameState!,
+      phase: "HeartsInProgress",
+      heartsAwards: [
+        { pool: "AceOfHearts", seatIndex: 0, chips: 2, cards: [{ suit: "Hearts", rank: "Ace" }] },
+      ],
+    } as GameStateView;
+    render(<Table game={game} />);
+    expect(screen.getAllByText("+2").length).toBeGreaterThan(0);
+  });
+});
+
 describe("Table (mobile)", () => {
   it("shows opponents in the strip and the self card, excluding self from opponents", () => {
     setViewport(true);
