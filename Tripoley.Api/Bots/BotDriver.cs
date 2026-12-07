@@ -10,9 +10,11 @@ using Tripoley.Engine;
 public sealed class BotDriver(
     IRoomRegistry registry,
     IHubContext<GameHub> hub,
-    TimeProvider time) : BackgroundService
+    TimeProvider time,
+    Random? random = null) : BackgroundService
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(700);
+    private readonly Random _random = random ?? Random.Shared;
 
     private abstract record BotAction;
     private sealed record PlayMove(string UserId, Card Card) : BotAction;
@@ -41,7 +43,8 @@ public sealed class BotDriver(
 
     public async Task DriveRoomAsync(Room room)
     {
-        BotAction? action = room.ReadGame((game, members) => Decide(game, members));
+        double aggression = room.BotAggression;
+        BotAction? action = room.ReadGame((game, members) => Decide(game, members, aggression, _random));
 
         switch (action)
         {
@@ -77,7 +80,15 @@ public sealed class BotDriver(
         await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room);
     }
 
-    private static BotAction? Decide(Game game, IReadOnlyList<RoomMember> members)
+    private static int ActiveOpponentCount(PokerRound round, int seatCount)
+    {
+        int active = 0;
+        for (int seat = 0; seat < seatCount; seat++)
+            if (!round.HasFolded(seat)) active++;
+        return Math.Max(0, active - 1);
+    }
+
+    private static BotAction? Decide(Game game, IReadOnlyList<RoomMember> members, double aggression, Random random)
     {
         if (game.CurrentDeal is not { } deal) return null;
 
@@ -110,9 +121,19 @@ public sealed class BotDriver(
 
                     case PokerPhase.Betting:
                         int actor = round.CurrentActorIndex;
-                        if (BotUserIdForSeat(actor) is { } betUser)
+                        if (BotUserIdForSeat(actor) is { } betUser && round.SelectedCards(actor) is { } myFive)
                         {
-                            var (botAction, amount) = BotPlayer.PokerAction(round.LegalActions(actor));
+                            var context = new PokerBettingContext(
+                                myFive,
+                                ActiveOpponentCount(round, deal.Seats.Count),
+                                round.LegalActions(actor),
+                                game.Pools.Pot.ChipCount,
+                                game.Pools.Pot.AmountToCall(actor),
+                                round.BetLimit,
+                                deal.Seats[actor].Player.ChipCount,
+                                aggression,
+                                random);
+                            var (botAction, amount) = BotPlayer.PokerAction(context);
                             return new BetMove(betUser, botAction, amount);
                         }
                         return null;

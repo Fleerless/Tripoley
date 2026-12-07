@@ -113,6 +113,13 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         await BroadcastOpenRooms();
     }
 
+    public async Task SetBotStrength(double aggression)
+    {
+        var room = GetRoomOrThrow();
+        room.SetBotAggression(aggression);
+        await BroadcastLobby(room);
+    }
+
     // This play functionality will need to be re-thought/expanded when new game phases are added
     public async Task PlayCard(CardDto card)
     {

@@ -23,7 +23,7 @@ public class BotDriverTests
         Assert.True(room.StartGame());
 
         var hub = Substitute.For<IHubContext<GameHub>>();
-        BotDriver driver = new(registry, hub, time);
+        BotDriver driver = new(registry, hub, time, new Random(1));
 
         int safety = 0;
         while (room.State == RoomState.InProgress && safety++ < 5000)
@@ -61,8 +61,11 @@ public class BotDriverTests
                     room.TrySelectPokerCards(userId, BotPlayer.BestPokerHand(deal.Seats[seat].Hand.Cards));
                 else if (round.Phase == PokerPhase.Betting && round.CurrentActorIndex == seat)
                 {
-                    var (action, amount) = BotPlayer.PokerAction(round.LegalActions(seat));
-                    room.TryPokerAction(userId, action, amount);
+                    var legal = round.LegalActions(seat);
+                    PokerActionType action = legal.Contains(PokerActionType.Check) ? PokerActionType.Check
+                        : legal.Contains(PokerActionType.Call) ? PokerActionType.Call
+                        : PokerActionType.Fold;
+                    room.TryPokerAction(userId, action, 0);
                 }
                 else if (round.Phase == PokerPhase.AwaitingConfirmation)
                     room.ConfirmPokerResult(userId);

@@ -21,6 +21,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private readonly TimeSpan _dealAnimationDuration = dealAnimationDuration ?? TimeSpan.FromSeconds(2);
     private readonly TimeSpan _heartsRevealDuration = heartsRevealDuration ?? TimeSpan.FromSeconds(7);
     private DateTimeOffset? _transitionDeadline;
+    private double _botAggression = DefaultBotAggression;
+    private const double DefaultBotAggression = 0.5;
 
     public event Action<string>? MemberAdded;
 
@@ -71,6 +73,20 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             _members.Remove(bot);
             RefreshEmptySince();
             return true;
+        }
+    }
+
+    public double BotAggression
+    {
+        get { lock (_lock) { return _botAggression; } }
+    }
+
+    public void SetBotAggression(double value)
+    {
+        if (!double.IsFinite(value)) return;
+        lock (_lock)
+        {
+            _botAggression = Math.Clamp(value, 0.0, 1.0);
         }
     }
 

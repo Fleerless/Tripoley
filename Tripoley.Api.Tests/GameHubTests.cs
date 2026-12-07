@@ -341,6 +341,20 @@ public class GameHubTests
     }
 
     [Fact]
+    public async Task SetBotStrength_BroadcastsTheSharedAggressionToTheRoom()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.SetBotStrength(0.8);
+
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.Equal(0.8, lobby.BotAggression);
+    }
+
+    [Fact]
     public async Task StartGame_BroadcastsGameStateToTheRoomAndHandsToEachMember()
     {
         var registry = NewRegistry();

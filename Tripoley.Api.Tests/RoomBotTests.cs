@@ -86,6 +86,29 @@ public class RoomBotTests
         Assert.True(room.IsAbandonedSince(time.GetUtcNow()));
     }
 
+    [Fact]
+    public void BotAggression_DefaultsToTheMiddle()
+    {
+        Room room = new("ABCD", new Random(1));
+
+        Assert.Equal(0.5, room.BotAggression);
+    }
+
+    [Theory]
+    [InlineData(0.8, 0.8)]
+    [InlineData(-1.0, 0.0)]
+    [InlineData(2.0, 1.0)]
+    [InlineData(double.NaN, 0.5)]
+    [InlineData(double.PositiveInfinity, 0.5)]
+    public void SetBotAggression_ClampsToTheUnitIntervalAndIgnoresNonFinite(double input, double expected)
+    {
+        Room room = new("ABCD", new Random(1));
+
+        room.SetBotAggression(input);
+
+        Assert.Equal(expected, room.BotAggression);
+    }
+
     private static Room StartedHumanBotRoom()
     {
         Room room = new("ABCD", new Random(1),

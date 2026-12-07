@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RoomMemberView, RoomView } from "../api/contracts";
@@ -24,6 +24,7 @@ function makeGame(overrides: Partial<Game> = {}): Game {
     playCard: vi.fn(),
     addBot: vi.fn(),
     removeBot: vi.fn(),
+    setBotStrength: vi.fn(),
     leaveRoom: vi.fn(),
     ...overrides,
   };
@@ -37,8 +38,8 @@ const botMember: RoomMemberView = {
   isBot: true,
 };
 
-function room(members: RoomMemberView[], maxPlayers = 9): RoomView {
-  return { code: "ABCD", state: "Lobby", members, maxPlayers };
+function room(members: RoomMemberView[], maxPlayers = 9, botAggression = 0.5): RoomView {
+  return { code: "ABCD", state: "Lobby", members, maxPlayers, botAggression };
 }
 
 describe("Lobby", () => {
@@ -119,6 +120,32 @@ describe("Lobby", () => {
     await userEvent.click(screen.getByRole("button", { name: /dismiss bender/i }));
 
     expect(removeBot).toHaveBeenCalledWith("bot-1");
+  });
+
+  it("hides the bot strength slider until a bot is present", () => {
+    const { rerender } = render(
+      <Lobby game={makeGame()} room={room([member("Jeff", true)])} />,
+    );
+    expect(screen.queryByLabelText(/bot strength/i)).not.toBeInTheDocument();
+
+    rerender(<Lobby game={makeGame()} room={room([member("Jeff", true), botMember])} />);
+    expect(screen.getByLabelText(/bot strength/i)).toBeInTheDocument();
+  });
+
+  it("sets shared bot strength through the hub", async () => {
+    const setBotStrength = vi.fn();
+    render(
+      <Lobby
+        game={makeGame({ setBotStrength })}
+        room={room([member("Jeff", true), botMember], 9, 0.5)}
+      />,
+    );
+
+    const slider = screen.getByLabelText(/bot strength/i);
+    expect(slider).toHaveValue("0.5");
+
+    fireEvent.change(slider, { target: { value: "0.8" } });
+    expect(setBotStrength).toHaveBeenCalledWith(0.8);
   });
 
   it("shows an away member and keeps start disabled while they are gone", () => {
