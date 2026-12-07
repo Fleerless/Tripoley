@@ -106,6 +106,7 @@ export interface RoomView {
   code: string;
   state: RoomState;
   members: RoomMemberView[];
+  maxPlayers: number;
 }
 
 export interface SelfView {

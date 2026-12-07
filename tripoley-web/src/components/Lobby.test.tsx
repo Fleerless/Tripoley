@@ -37,8 +37,8 @@ const botMember: RoomMemberView = {
   isBot: true,
 };
 
-function room(members: RoomMemberView[]): RoomView {
-  return { code: "ABCD", state: "Lobby", members };
+function room(members: RoomMemberView[], maxPlayers = 9): RoomView {
+  return { code: "ABCD", state: "Lobby", members, maxPlayers };
 }
 
 describe("Lobby", () => {
@@ -101,6 +101,14 @@ describe("Lobby", () => {
     await userEvent.click(screen.getByRole("button", { name: /add bot/i }));
 
     expect(addBot).toHaveBeenCalledOnce();
+  });
+
+  it("disables add bot when the room is at max players", () => {
+    render(
+      <Lobby game={makeGame()} room={room([member("Jeff", true), member("Ann", true)], 2)} />,
+    );
+
+    expect(screen.getByRole("button", { name: /add bot/i })).toBeDisabled();
   });
 
   it("shows a bot with a dismiss control and removes it through the hub", async () => {
