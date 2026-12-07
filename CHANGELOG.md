@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.5](https://github.com/Fleerless/Tripoley/compare/v0.1.4...v0.1.5) (2026-12-07)
+
+
+### Features
+
+* add a leave room button to the lobby ([feedb14](https://github.com/Fleerless/Tripoley/commit/feedb145757786e7e04acd6619c2130109c54c3d))
+* add a simple bot opponent ([5e2be65](https://github.com/Fleerless/Tripoley/commit/5e2be656352584d28836315f3599c3fa968a22d2))
+* disable the add-bot button at the player cap ([aab1b96](https://github.com/Fleerless/Tripoley/commit/aab1b96ca3da11440b2f1edc61c62809307b3653))
+* label and group the poker showdown hands ([145259f](https://github.com/Fleerless/Tripoley/commit/145259fb313a2fb4800386eb336c68de183c5252))
+* make bot poker betting strength-aware and tunable ([50e4dae](https://github.com/Fleerless/Tripoley/commit/50e4dae4ba97dfd5c707480179a47b2e04f9423b))
+* server-paced deal transition with animation and shuffle sound ([cf8dbea](https://github.com/Fleerless/Tripoley/commit/cf8dbead664c50c63f59cbac8aa94fc4e2bf9824))
+* server-paced deal transition with animation and shuffle sound ([57ebf97](https://github.com/Fleerless/Tripoley/commit/57ebf9774bb66d2ff9bda0683ca6df5ea55c9cd3))
+* strength-aware, tunable bot poker betting ([e35a915](https://github.com/Fleerless/Tripoley/commit/e35a915b1d5117a9def5380d304fd440807f6182))
+
+
+### Bug Fixes
+
+* reject non-finite bot aggression and clarify call branch ([7261e1f](https://github.com/Fleerless/Tripoley/commit/7261e1f02f9e79f8dc1e02612d764b3f213b63e6))
+
 ## [0.1.4](https://github.com/Fleerless/Tripoley/compare/v0.1.3...v0.1.4) (2026-12-04)
 
 
