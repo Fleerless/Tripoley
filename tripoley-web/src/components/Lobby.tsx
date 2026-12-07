@@ -54,7 +54,11 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
           <button onClick={() => game.setReady(false)}>unready</button>
         </div>
 
-        <button className="btn-add-bot" onClick={() => game.addBot()}>
+        <button
+          className="btn-add-bot"
+          onClick={() => game.addBot()}
+          disabled={room.members.length >= room.maxPlayers}
+        >
           add bot
         </button>
 
