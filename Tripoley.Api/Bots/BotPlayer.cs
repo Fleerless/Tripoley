@@ -81,10 +81,10 @@ public static class BotPlayer
             return (PokerActionType.Raise, Sized(strength, Math.Min(context.BetLimit, context.Chips - context.ToCall)));
         }
 
-        double potOdds = context.ToCall / (double)(context.Pot + context.ToCall);
-        if (Legal(PokerActionType.Call) && strength + callSlack >= potOdds)
+        if (Legal(PokerActionType.Call))
         {
-            return (PokerActionType.Call, 0);
+            double potOdds = context.ToCall / (double)(context.Pot + context.ToCall);
+            if (strength + callSlack >= potOdds) return (PokerActionType.Call, 0);
         }
 
         return (PokerActionType.Fold, 0);

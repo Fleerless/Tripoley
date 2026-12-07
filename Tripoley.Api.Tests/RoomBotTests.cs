@@ -98,7 +98,9 @@ public class RoomBotTests
     [InlineData(0.8, 0.8)]
     [InlineData(-1.0, 0.0)]
     [InlineData(2.0, 1.0)]
-    public void SetBotAggression_ClampsToTheUnitInterval(double input, double expected)
+    [InlineData(double.NaN, 0.5)]
+    [InlineData(double.PositiveInfinity, 0.5)]
+    public void SetBotAggression_ClampsToTheUnitIntervalAndIgnoresNonFinite(double input, double expected)
     {
         Room room = new("ABCD", new Random(1));
 

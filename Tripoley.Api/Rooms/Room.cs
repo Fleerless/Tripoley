@@ -83,6 +83,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
     public void SetBotAggression(double value)
     {
+        if (!double.IsFinite(value)) return;
         lock (_lock)
         {
             _botAggression = Math.Clamp(value, 0.0, 1.0);
