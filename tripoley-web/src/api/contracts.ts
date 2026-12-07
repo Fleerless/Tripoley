@@ -59,6 +59,7 @@ export interface PlayerSeatView {
   chipCount: number;
   cardsRemaining: number;
   presence: SeatPresence;
+  isBot: boolean;
 }
 
 export interface PokerAwardView {
@@ -98,6 +99,7 @@ export interface RoomMemberView {
   name: string;
   isReady: boolean;
   isConnected: boolean;
+  isBot: boolean;
 }
 
 export interface RoomView {
@@ -122,12 +124,14 @@ export const ServerEvents = {
 } as const;
 
 export const HubMethods = {
+  AddBot: "AddBot",
   ConfirmPokerResult: "ConfirmPokerResult",
   CreateRoom: "CreateRoom",
   JoinRoom: "JoinRoom",
   LeaveRoom: "LeaveRoom",
   PlayCard: "PlayCard",
   PokerAction: "PokerAction",
+  RemoveBot: "RemoveBot",
   SelectPokerCards: "SelectPokerCards",
   SetReady: "SetReady",
   StartGame: "StartGame",

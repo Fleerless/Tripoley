@@ -312,6 +312,35 @@ public class GameHubTests
     }
 
     [Fact]
+    public async Task AddBot_InTheLobby_AddsABotToTheRoom()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.AddBot();
+
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.Contains(lobby.Members, member => member.IsBot);
+    }
+
+    [Fact]
+    public async Task RemoveBot_DropsTheBotFromTheRoom()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var bot = room.AddBot()!;
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.RemoveBot(bot.Player.Id.ToString());
+
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.DoesNotContain(lobby.Members, member => member.IsBot);
+    }
+
+    [Fact]
     public async Task StartGame_BroadcastsGameStateToTheRoomAndHandsToEachMember()
     {
         var registry = NewRegistry();

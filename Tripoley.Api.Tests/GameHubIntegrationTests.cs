@@ -55,6 +55,9 @@ public sealed class GameHubIntegrationTests : IDisposable
         Assert.Equal(2, state.Seats.Count);
         Assert.All(state.Seats, seat => Assert.True(seat.CardsRemaining > 0));
 
+        await WaitUntil(() =>
+            (alice.LatestHand?.LegalPlays.Count ?? 0) > 0 || (bob.LatestHand?.LegalPlays.Count ?? 0) > 0);
+
         SelfView aliceHand = alice.LatestHand!;
         SelfView bobHand = bob.LatestHand!;
         TestClient leader = aliceHand.LegalPlays.Count > 0 ? alice : bob;

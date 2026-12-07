@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Tripoley.Api.Auth;
+using Tripoley.Api.Bots;
 using Tripoley.Api.Hubs;
 using Tripoley.Api.Rooms;
 
@@ -21,6 +22,7 @@ builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
 builder.Services.AddHostedService<PokerConfirmSweeper>();
 builder.Services.AddHostedService<DealTransitionSweeper>();
+builder.Services.AddHostedService<BotDriver>();
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.AddOptions<JwtOptions>()
