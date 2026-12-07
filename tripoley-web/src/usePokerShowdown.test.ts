@@ -4,7 +4,7 @@ import type { GameStateView, PokerShowdownView } from "./api/contracts";
 import { usePokerShowdown } from "./usePokerShowdown";
 
 const showdown: PokerShowdownView = {
-  awards: [{ seatIndex: 0, chips: 2, hand: [] }],
+  awards: [{ seatIndex: 0, chips: 2, category: "HighCard", hand: [] }],
   carryover: 1,
 };
 

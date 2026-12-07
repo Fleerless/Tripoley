@@ -67,7 +67,8 @@ public static class GameStateProjector
         }
 
         var views = awards
-            .Select(award => new PokerAwardView(award.SeatIndex, award.Chips, award.Hand.Select(ToCardDto).ToList()))
+            .Select(award => new PokerAwardView(award.SeatIndex, award.Chips,
+                award.Hand.Select(ToCardDto).ToList(), PokerEvaluator.Evaluate(award.Hand).Category))
             .ToList();
         return new PokerShowdownView(views, game.Pools.Pot.ChipCount);
     }

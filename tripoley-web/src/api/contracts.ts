@@ -7,6 +7,8 @@ export type GamePhase = "WaitingForDeal" | "DealComplete" | "HeartsInProgress" |
 
 export type PokerActionType = "Check" | "Bet" | "Call" | "Raise" | "Fold";
 
+export type PokerCategory = "HighCard" | "Pair" | "TwoPair" | "ThreeOfAKind" | "Straight" | "Flush" | "FullHouse" | "FourOfAKind" | "StraightFlush";
+
 export type PokerPhase = "SelectingCards" | "Betting" | "AwaitingConfirmation" | "Complete";
 
 export type Rank = "Two" | "Three" | "Four" | "Five" | "Six" | "Seven" | "Eight" | "Nine" | "Ten" | "Jack" | "Queen" | "King" | "Ace";
@@ -66,6 +68,7 @@ export interface PokerAwardView {
   seatIndex: number;
   chips: number;
   hand: CardDto[];
+  category: PokerCategory;
 }
 
 export interface PokerSeatView {

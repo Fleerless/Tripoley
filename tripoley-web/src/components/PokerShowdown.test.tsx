@@ -14,6 +14,7 @@ const showdown: PokerShowdownView = {
     {
       seatIndex: 0,
       chips: 8,
+      category: "Pair",
       hand: [
         { suit: "Hearts", rank: "Ace" },
         { suit: "Clubs", rank: "King" },
@@ -22,6 +23,7 @@ const showdown: PokerShowdownView = {
     {
       seatIndex: 1,
       chips: 0,
+      category: "HighCard",
       hand: [
         { suit: "Spades", rank: "Two" },
         { suit: "Diamonds", rank: "Seven" },
@@ -44,6 +46,34 @@ describe("PokerShowdown", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  it("labels the hand category and groups matching ranks together", () => {
+    const fullHouse: PokerShowdownView = {
+      awards: [
+        {
+          seatIndex: 0,
+          chips: 8,
+          category: "FullHouse",
+          hand: [
+            { suit: "Clubs", rank: "Four" },
+            { suit: "Hearts", rank: "Nine" },
+            { suit: "Spades", rank: "Four" },
+            { suit: "Diamonds", rank: "Nine" },
+            { suit: "Hearts", rank: "Four" },
+          ],
+        },
+      ],
+      carryover: 0,
+    };
+    const { container } = render(
+      <PokerShowdown showdown={fullHouse} tableSeats={tableSeats} confirmed={false} onContinue={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Full House")).toBeInTheDocument();
+
+    const ranks = Array.from(container.querySelectorAll(".card-rank")).map((node) => node.textContent);
+    expect(ranks).toEqual(["4", "4", "4", "9", "9"]);
   });
 
   it("waits after confirming and shows the tie carryover", () => {
