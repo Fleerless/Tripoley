@@ -79,7 +79,7 @@ describe("PokerPanel", () => {
   it("renders the showdown panel while the payload is present", () => {
     const poker = { ...base, phase: "AwaitingConfirmation" as const };
     const gs = gameState(poker, {
-      pokerShowdown: { awards: [{ seatIndex: 0, chips: 2, hand: [] }], carryover: 1 },
+      pokerShowdown: { awards: [{ seatIndex: 0, chips: 2, category: "HighCard", hand: [] }], carryover: 1 },
     } as Partial<GameStateView>);
     render(<PokerPanel game={makeGame(gs, hand)} />);
     expect(screen.getByText("Showdown")).toBeInTheDocument();

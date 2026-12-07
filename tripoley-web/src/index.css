@@ -967,6 +967,13 @@ input {
   min-width: 72px;
   font-weight: bold;
 }
+.poker-showdown-category {
+  min-width: 104px;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffb15c;
+}
 .poker-badge {
   margin-left: auto;
   color: #ffb15c;
