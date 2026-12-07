@@ -93,6 +93,26 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         await BroadcastOpenRooms();
     }
 
+    public async Task AddBot()
+    {
+        var room = GetRoomOrThrow();
+        if (room.AddBot() is null)
+            throw new HubException("Can't add a bot: the room is full or the game has started.");
+
+        await BroadcastLobby(room);
+        await BroadcastOpenRooms();
+    }
+
+    public async Task RemoveBot(string botPlayerId)
+    {
+        var room = GetRoomOrThrow();
+        if (!Guid.TryParse(botPlayerId, out var playerId) || !room.RemoveBot(playerId))
+            throw new HubException("No such bot to remove.");
+
+        await BroadcastLobby(room);
+        await BroadcastOpenRooms();
+    }
+
     // This play functionality will need to be re-thought/expanded when new game phases are added
     public async Task PlayCard(CardDto card)
     {
@@ -208,12 +228,7 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
             .Select(room => new OpenRoomView(room.Code, room.Members().Count, Game.MaxPlayerCount))
             .ToList();
 
-    private async Task BroadcastGameProgress(Room room)
-    {
-        await BroadcastGameState(room);
-        if (room.State == RoomState.Completed)
-            await BroadcastLobby(room);
-    }
+    private Task BroadcastGameProgress(Room room) => GameBroadcaster.BroadcastProgressAsync(Clients, room);
 
     private Task BroadcastGameState(Room room) => GameBroadcaster.BroadcastGameStateAsync(Clients, room);
 }

@@ -40,7 +40,7 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
         room.Leave(userId);
 
         _roomByUser.TryRemove(new KeyValuePair<string, Room>(userId, room));
-        if (room.Members().Count == 0)
+        if (!room.HasHumans())
             Remove(room.Code);
         return room;
     }

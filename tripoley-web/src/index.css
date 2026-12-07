@@ -291,6 +291,27 @@ input {
   flex: 1;
   margin: 0;
 }
+.btn-add-bot {
+  width: 100%;
+  margin: 0;
+}
+.bot-tag {
+  font-size: 15px;
+  line-height: 1;
+}
+.dismiss-bot {
+  margin: 0;
+  padding: 2px 10px;
+  line-height: 1;
+  font-size: 16px;
+  color: var(--amber);
+  background: transparent;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+}
+.dismiss-bot:hover {
+  background: rgba(255, 191, 0, 0.14);
+}
 
 .mat {
   position: relative;

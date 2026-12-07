@@ -20,15 +20,29 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
           {room.members.map((member) => (
             <li
               key={member.playerId}
-              className={`member${member.isReady ? " ready" : ""}${member.isConnected ? "" : " away"}`}
+              className={`member${member.isReady ? " ready" : ""}${!member.isBot && !member.isConnected ? " away" : ""}`}
             >
               <span className="member-name">
-                <span className={`conn-dot${member.isConnected ? " online" : ""}`} />
+                {member.isBot ? (
+                  <span className="bot-tag" aria-hidden="true">🤖</span>
+                ) : (
+                  <span className={`conn-dot${member.isConnected ? " online" : ""}`} />
+                )}
                 {member.name}
               </span>
-              <span className="member-status">
-                {!member.isConnected ? "away" : member.isReady ? "✓ ready" : "waiting…"}
-              </span>
+              {member.isBot ? (
+                <button
+                  className="dismiss-bot"
+                  aria-label={`dismiss ${member.name}`}
+                  onClick={() => game.removeBot(member.playerId)}
+                >
+                  ×
+                </button>
+              ) : (
+                <span className="member-status">
+                  {!member.isConnected ? "away" : member.isReady ? "✓ ready" : "waiting…"}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -39,6 +53,10 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
           </button>
           <button onClick={() => game.setReady(false)}>unready</button>
         </div>
+
+        <button className="btn-add-bot" onClick={() => game.addBot()}>
+          add bot
+        </button>
 
         <button className="btn-start" onClick={() => game.startGame()} disabled={!canStart}>
           start game
