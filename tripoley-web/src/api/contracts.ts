@@ -110,6 +110,7 @@ export interface RoomView {
   state: RoomState;
   members: RoomMemberView[];
   maxPlayers: number;
+  botAggression: number;
 }
 
 export interface SelfView {
@@ -137,6 +138,7 @@ export const HubMethods = {
   PokerAction: "PokerAction",
   RemoveBot: "RemoveBot",
   SelectPokerCards: "SelectPokerCards",
+  SetBotStrength: "SetBotStrength",
   SetReady: "SetReady",
   StartGame: "StartGame",
 } as const;

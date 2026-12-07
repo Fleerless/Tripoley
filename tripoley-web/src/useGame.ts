@@ -29,6 +29,7 @@ export interface Game {
   confirmPokerResult: () => Promise<void>;
   addBot: () => Promise<void>;
   removeBot: (botPlayerId: string) => Promise<void>;
+  setBotStrength: (aggression: number) => Promise<void>;
   leaveRoom: () => Promise<void>;
 }
 
@@ -181,9 +182,16 @@ export function useGame(): Game {
     [call],
   );
 
+  const setBotStrength = useCallback(
+    async (aggression: number) => {
+      await call((c) => c.invoke(HubMethods.SetBotStrength, aggression));
+    },
+    [call],
+  );
+
   const leaveRoom = useCallback(async () => {
     await call((c) => c.invoke(HubMethods.LeaveRoom));
   }, [call]);
 
-  return { connected, room, gameState, hand, openRooms, error, createRoom, joinRoom, setReady, startGame, playCard, selectPokerCards, pokerAction, confirmPokerResult, addBot, removeBot, leaveRoom };
+  return { connected, room, gameState, hand, openRooms, error, createRoom, joinRoom, setReady, startGame, playCard, selectPokerCards, pokerAction, confirmPokerResult, addBot, removeBot, setBotStrength, leaveRoom };
 }

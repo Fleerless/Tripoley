@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Game } from "../useGame";
 import type { RoomView } from "../api/contracts";
 import { ConnectionStatus } from "./ConnectionStatus";
@@ -6,6 +7,14 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
   const everyoneReadyAndPresent =
     room.members.length > 0 && room.members.every((member) => member.isReady && member.isConnected);
   const canStart = room.members.length >= 2 && everyoneReadyAndPresent;
+  const hasBots = room.members.some((member) => member.isBot);
+
+  const [strength, setStrength] = useState(room.botAggression);
+  const [syncedStrength, setSyncedStrength] = useState(room.botAggression);
+  if (syncedStrength !== room.botAggression) {
+    setSyncedStrength(room.botAggression);
+    setStrength(room.botAggression);
+  }
 
   return (
     <div className="screen">
@@ -61,6 +70,26 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
         >
           add bot
         </button>
+
+        {hasBots && (
+          <div className="bot-strength">
+            <label htmlFor="bot-strength">bot strength</label>
+            <input
+              id="bot-strength"
+              type="range"
+              min={0}
+              max={1}
+              step={0.1}
+              value={strength}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                setStrength(value);
+                void game.setBotStrength(value);
+              }}
+            />
+            <span className="bot-strength-value">{Math.round(strength * 100)}%</span>
+          </div>
+        )}
 
         <button className="btn-start" onClick={() => game.startGame()} disabled={!canStart}>
           start game
