@@ -175,6 +175,8 @@ public class GameStateProjectorTests
         Assert.NotNull(view.PokerShowdown);
         Assert.Equal(3, view.PokerShowdown!.Awards.Count);
         Assert.All(view.PokerShowdown.Awards, award => Assert.Equal(5, award.Hand.Count));
+        Assert.All(view.PokerShowdown.Awards, award =>
+            Assert.Equal(PokerEvaluator.Evaluate(award.Hand.Select(c => new Card(c.Suit, c.Rank)).ToList()).Category, award.Category));
         Assert.Equal(game.Pools.Pot.ChipCount, view.PokerShowdown.Carryover);
         Assert.Equal(3, view.PokerShowdown.Awards.Sum(award => award.Chips) + view.PokerShowdown.Carryover);
     }
@@ -234,13 +236,14 @@ public class GameStateProjectorTests
 
     private static Room PokerRoom(int players)
     {
-        Room room = new("ABCD", new Random(1));
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
         for (int seat = 0; seat < players; seat++)
         {
             room.AddMember($"u{seat}", $"P{seat}");
             room.SetReady($"u{seat}", true);
         }
         room.StartGame();
+        PokerTestDriver.DriveThroughDealTransition(room);
         return room;
     }
 

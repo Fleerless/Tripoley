@@ -6,7 +6,8 @@ using Tripoley.Api.Contracts;
 public static class GameStateProjector
 {
     public static GameStateView ToGameStateView(Game game,
-        IReadOnlyDictionary<Guid, bool>? connectedByPlayerId = null)
+        IReadOnlyDictionary<Guid, bool>? connectedByPlayerId = null,
+        IReadOnlySet<Guid>? botPlayerIds = null)
     {
         var pools = Enum.GetValues<ChipPoolType>().Select(type => new PoolView(type, game.Pools.Get(type).ChipCount)).ToList();
         var round = game.GamePhase == GamePhase.GameComplete ? null : game.CurrentMichiganRound;
@@ -20,13 +21,14 @@ public static class GameStateProjector
             ? []
             : game.CurrentDeal.Seats.Select((seat, index) => new PlayerSeatView(
                 index, seat.Player.Name, seat.Player.ChipCount, seat.Hand.CardsRemaining,
-                PresenceOf(game, seat.Player.Id, connectedByPlayerId))).ToList();
+                PresenceOf(game, seat.Player.Id, connectedByPlayerId, botPlayerIds),
+                botPlayerIds?.Contains(seat.Player.Id) ?? false)).ToList();
 
         return new GameStateView(
             game.GamePhase,
             round?.Phase,
             round?.CurrentLeaderIndex,
-            CurrentTurnSeat(round, game.CurrentDeal),
+            MichiganMoves.CurrentTurnSeat(round, game.CurrentDeal),
             round?.LastPlayedCard is { } card ? ToCardDto(card) : null,
             NextCard(round),
             round?.WinnerIndex,
@@ -65,36 +67,19 @@ public static class GameStateProjector
         }
 
         var views = awards
-            .Select(award => new PokerAwardView(award.SeatIndex, award.Chips, award.Hand.Select(ToCardDto).ToList()))
+            .Select(award => new PokerAwardView(award.SeatIndex, award.Chips,
+                award.Hand.Select(ToCardDto).ToList(), PokerEvaluator.Evaluate(award.Hand).Category))
             .ToList();
         return new PokerShowdownView(views, game.Pools.Pot.ChipCount);
     }
 
-    private static SeatPresence PresenceOf(Game game, Guid playerId, IReadOnlyDictionary<Guid, bool>? connectedByPlayerId)
+    private static SeatPresence PresenceOf(Game game, Guid playerId, IReadOnlyDictionary<Guid, bool>? connectedByPlayerId, IReadOnlySet<Guid>? botPlayerIds)
     {
+        if (botPlayerIds?.Contains(playerId) == true) return SeatPresence.Active;
         if (game.IsAbandoned(playerId)) return SeatPresence.Abandoned;
         return connectedByPlayerId?.GetValueOrDefault(playerId, false) == true
             ? SeatPresence.Active
             : SeatPresence.Away;
-    }
-
-    private static int? CurrentTurnSeat(MichiganRound? round, Deal? deal)
-    {
-        if (round is null || deal is null) return null;
-        return round.Phase switch
-        {
-            RoundPhase.AwaitingOpeningLead or RoundPhase.RunStopped => round.CurrentLeaderIndex,
-            RoundPhase.RunInProgress when round.LastPlayedCard is { } last && last.Rank != Rank.Ace =>
-                HolderOfNextCard(deal, new Card(last.Suit, last.Rank + 1)),
-            _ => null,
-        };
-    }
-
-    private static int? HolderOfNextCard(Deal deal, Card next)
-    {
-        for (int index = 0; index < deal.Seats.Count; index++)
-            if (deal.Seats[index].Hand.Cards.Contains(next)) return index;
-        return null;
     }
 
     private static CardDto? NextCard(MichiganRound? round) =>
@@ -109,7 +94,7 @@ public static class GameStateProjector
 
         var seat = deal.Seats[seatIndex];
         var hand = seat.Hand.Cards.Select(ToCardDto).ToList();
-        var legalPlays = LegalPlays(game.CurrentMichiganRound, seat.Hand, seatIndex).Select(ToCardDto).ToList();
+        var legalPlays = MichiganMoves.LegalPlays(game.CurrentMichiganRound, seat.Hand, seatIndex).Select(ToCardDto).ToList();
 
         IReadOnlyList<CardDto>? pokerSelection = game.GamePhase == GamePhase.PokerInProgress
             ? game.CurrentPokerRound?.SelectedCards(seatIndex)?.Select(ToCardDto).ToList()
@@ -126,17 +111,6 @@ public static class GameStateProjector
         return -1;
     }
 
-    private static IEnumerable<Card> LegalPlays(MichiganRound? round, Hand hand, int seatIndex) =>
-        round?.Phase switch
-        {
-            RoundPhase.AwaitingOpeningLead when seatIndex == round.CurrentLeaderIndex =>
-                hand.Cards.Where(card => RunEngine.CanLeadRun(hand, card)),
-            RoundPhase.RunStopped when seatIndex == round.CurrentLeaderIndex && round.LastPlayedCard is { } stop =>
-                hand.Cards.Where(card => RunEngine.CanLeadWithCardAfterStop(hand, card, stop.Suit)),
-            RoundPhase.RunInProgress when round.LastPlayedCard is { } last =>
-                hand.Cards.Where(card => RunEngine.IsLegalNextCard(last, card)),
-            _ => [],
-        };
     public static CardDto ToCardDto(Card card)
     {
         return new CardDto(card.Suit, card.Rank);

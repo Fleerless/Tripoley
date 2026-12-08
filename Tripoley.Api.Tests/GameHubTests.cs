@@ -62,6 +62,9 @@ public class GameHubTests
 
     private const string LobbyGroup = "__lobby__";
 
+    private static InMemoryRoomRegistry NewRegistry() =>
+        new(dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero, random: new Random(1));
+
     private static Room StartedRoom(IRoomRegistry registry)
     {
         var room = registry.Create();
@@ -77,14 +80,14 @@ public class GameHubTests
     [Fact]
     public async Task CreateRoom_WithBlankName_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "c1", out _, out _);
+        var hub = BuildHub(NewRegistry(), "c1", out _, out _);
         await Assert.ThrowsAsync<HubException>(() => hub.CreateRoom("   "));
     }
 
     [Fact]
     public async Task CreateRoom_WithAName_RegistersTheRoomAndJoinsItsGroup()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var hub = BuildHub(registry, "c1", out _, out var groups);
 
         RoomView view = await hub.CreateRoom("Jeff");
@@ -99,7 +102,7 @@ public class GameHubTests
     [Fact]
     public async Task CreateRoom_WhenAlreadyInARoom_Throws()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var hub = BuildHub(registry, "c1", out _, out _);
         await hub.CreateRoom("Jeff");
 
@@ -109,21 +112,21 @@ public class GameHubTests
     [Fact]
     public async Task JoinRoom_WithBlankCode_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "c1", out _, out _);
+        var hub = BuildHub(NewRegistry(), "c1", out _, out _);
         await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom("   ", "Jeff"));
     }
 
     [Fact]
     public async Task JoinRoom_WithUnknownCode_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "c1", out _, out _);
+        var hub = BuildHub(NewRegistry(), "c1", out _, out _);
         await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom("ZZZZZZ", "Jeff"));
     }
 
     [Fact]
     public async Task JoinRoom_WithAnOpenRoom_AddsTheMember()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c0", "Alice");
         var hub = BuildHub(registry, "c1", out _, out _);
@@ -137,7 +140,7 @@ public class GameHubTests
     [Fact]
     public async Task SetReady_InALobby_MarksTheMemberReady()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c1", "Alice");
         var hub = BuildHub(registry, "c1", out _, out _);
@@ -150,7 +153,7 @@ public class GameHubTests
     [Fact]
     public async Task JoinRoom_WhenTheGameHasStarted_Throws()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedRoom(registry);
         var hub = BuildHub(registry, "late", out _, out _);
 
@@ -160,28 +163,28 @@ public class GameHubTests
     [Fact]
     public async Task SetReady_WhenNotInARoom_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "nobody", out _, out _);
+        var hub = BuildHub(NewRegistry(), "nobody", out _, out _);
         await Assert.ThrowsAsync<HubException>(() => hub.SetReady(true));
     }
 
     [Fact]
     public async Task StartGame_WhenNotInARoom_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "nobody", out _, out _);
+        var hub = BuildHub(NewRegistry(), "nobody", out _, out _);
         await Assert.ThrowsAsync<HubException>(() => hub.StartGame());
     }
 
     [Fact]
     public async Task PlayCard_WhenNotInARoom_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "nobody", out _, out _);
+        var hub = BuildHub(NewRegistry(), "nobody", out _, out _);
         await Assert.ThrowsAsync<HubException>(() => hub.PlayCard(new CardDto(Suit.Spades, Rank.Two)));
     }
 
     [Fact]
     public async Task StartGame_WithoutEnoughReadyPlayers_Throws()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c0", "Alice");
         var hub = BuildHub(registry, "c0", out _, out _);
@@ -192,7 +195,7 @@ public class GameHubTests
     [Fact]
     public async Task StartGame_WithReadyPlayers_StartsTheGame()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c0", "Alice");
         room.AddMember("c1", "Bob");
@@ -208,17 +211,25 @@ public class GameHubTests
     [Fact]
     public async Task PlayCard_WithAnIllegalMove_Throws()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedRoom(registry);
         var hub = BuildHub(registry, "c0", out _, out _);
 
-        await Assert.ThrowsAsync<HubException>(() => hub.PlayCard(new CardDto(Suit.Spades, Rank.Two)));
+        Guid c0Id = room.Members().First(member => member.UserId == "c0").Player.Id;
+        var c0Hand = room.Game!.CurrentDeal!.Seats.First(seat => seat.Player.Id == c0Id).Hand.Cards;
+        CardDto notHeld = (
+            from Suit suit in Enum.GetValues<Suit>()
+            from Rank rank in Enum.GetValues<Rank>()
+            where !c0Hand.Any(card => card.Suit == suit && card.Rank == rank)
+            select new CardDto(suit, rank)).First();
+
+        await Assert.ThrowsAsync<HubException>(() => hub.PlayCard(notHeld));
     }
 
     [Fact]
     public async Task PlayCard_WithALegalLead_IsAccepted()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedRoom(registry);
         Game game = room.Game!;
         int leaderIndex = game.CurrentMichiganRound!.CurrentLeaderIndex;
@@ -235,7 +246,7 @@ public class GameHubTests
     [Fact]
     public async Task PlayCard_SendsEachMemberOnlyTheirOwnHand()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedRoom(registry);
         Game game = room.Game!;
         int leaderIndex = game.CurrentMichiganRound!.CurrentLeaderIndex;
@@ -258,7 +269,7 @@ public class GameHubTests
     [Fact]
     public async Task PlayCard_GivesDifferentMembersDifferentHands()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedRoom(registry);
         Game game = room.Game!;
         int leaderIndex = game.CurrentMichiganRound!.CurrentLeaderIndex;
@@ -277,7 +288,7 @@ public class GameHubTests
     [Fact]
     public async Task CreateRoom_BroadcastsTheOpenRoomToTheLobby()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var hub = BuildHub(registry, "c1", out var clients, out _);
 
         RoomView view = await hub.CreateRoom("Jeff");
@@ -289,7 +300,7 @@ public class GameHubTests
     [Fact]
     public async Task JoinRoom_BroadcastsTheUpdatedLobbyToTheRoom()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c0", "Alice");
         var hub = BuildHub(registry, "c1", out var clients, out _);
@@ -301,9 +312,52 @@ public class GameHubTests
     }
 
     [Fact]
+    public async Task AddBot_InTheLobby_AddsABotToTheRoom()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.AddBot();
+
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.Contains(lobby.Members, member => member.IsBot);
+    }
+
+    [Fact]
+    public async Task RemoveBot_DropsTheBotFromTheRoom()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var bot = room.AddBot()!;
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.RemoveBot(bot.Player.Id.ToString());
+
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.DoesNotContain(lobby.Members, member => member.IsBot);
+    }
+
+    [Fact]
+    public async Task SetBotStrength_BroadcastsTheSharedAggressionToTheRoom()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var hub = BuildHub(registry, "c0", out var clients, out _);
+
+        await hub.SetBotStrength(0.8);
+
+        RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
+        Assert.Equal(0.8, lobby.BotAggression);
+    }
+
+    [Fact]
     public async Task StartGame_BroadcastsGameStateToTheRoomAndHandsToEachMember()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c0", "Alice");
         room.AddMember("c1", "Bob");
@@ -314,7 +368,7 @@ public class GameHubTests
         await hub.StartGame();
 
         GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
-        Assert.Equal(GamePhase.PokerInProgress, state.Phase);
+        Assert.Equal(GamePhase.DealComplete, state.Phase);
         SelfView alice = LastMessage<SelfView>(clients.User("c0"), ClientEvents.HandUpdated);
         SelfView bob = LastMessage<SelfView>(clients.User("c1"), ClientEvents.HandUpdated);
         Assert.NotEmpty(alice.Hand);
@@ -324,7 +378,7 @@ public class GameHubTests
     [Fact]
     public async Task LeaveRoom_WhenNotInARoom_Throws()
     {
-        var hub = BuildHub(new InMemoryRoomRegistry(), "nobody", out _, out _);
+        var hub = BuildHub(NewRegistry(), "nobody", out _, out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.LeaveRoom());
     }
@@ -332,7 +386,7 @@ public class GameHubTests
     [Fact]
     public async Task LeaveRoom_FromALobby_ReturnsTheCallerToTheLobbyGroup()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         var room = registry.Create();
         room.AddMember("c0", "Alice");
         room.AddMember("c1", "Bob");
@@ -350,7 +404,7 @@ public class GameHubTests
     [Fact]
     public async Task LeaveRoom_DuringALiveGame_MovesTheCallerToTheLobbyAndShowsTheSeatLeftToTheOthers()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = ThreePlayerStartedRoom(registry);
         var hub = BuildHub(registry, "c0", out var clients, out var groups);
 
@@ -366,7 +420,7 @@ public class GameHubTests
     [Fact]
     public async Task LeaveRoom_WhenOnlyOnePlayerRemains_BroadcastsTheCompletedGame()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedRoom(registry);
         var hub = BuildHub(registry, "c0", out var clients, out _);
 
@@ -383,7 +437,7 @@ public class GameHubTests
     [Fact]
     public async Task SelectPokerCards_WithFiveCardsFromTheHand_IsAccepted()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         Room room = StartedPokerRoom(registry);
         Seat seat = room.Game!.CurrentDeal!.Seats[0];
         var five = seat.Hand.Cards.Take(5).Select(card => new CardDto(card.Suit, card.Rank)).ToList();
@@ -397,7 +451,7 @@ public class GameHubTests
     [Fact]
     public async Task SelectPokerCards_WithAnIllegalSelection_Throws()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         StartedPokerRoom(registry);
         var hub = BuildHub(registry, "c0", out _, out _);
 
@@ -407,7 +461,7 @@ public class GameHubTests
     [Fact]
     public async Task PokerAction_DuringCardSelection_Throws()
     {
-        var registry = new InMemoryRoomRegistry();
+        var registry = NewRegistry();
         StartedPokerRoom(registry);
         var hub = BuildHub(registry, "c0", out _, out _);
 
@@ -422,6 +476,7 @@ public class GameHubTests
         room.SetReady("c0", true);
         room.SetReady("c1", true);
         Assert.True(room.StartGame());
+        PokerTestDriver.DriveThroughDealTransition(room);
         return room;
     }
 

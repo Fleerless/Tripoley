@@ -27,6 +27,9 @@ export interface Game {
   selectPokerCards: (cards: CardDto[]) => Promise<void>;
   pokerAction: (type: PokerActionType, amount: number) => Promise<void>;
   confirmPokerResult: () => Promise<void>;
+  addBot: () => Promise<void>;
+  removeBot: (botPlayerId: string) => Promise<void>;
+  setBotStrength: (aggression: number) => Promise<void>;
   leaveRoom: () => Promise<void>;
 }
 
@@ -168,9 +171,27 @@ export function useGame(): Game {
     await call((c) => c.invoke(HubMethods.ConfirmPokerResult));
   }, [call]);
 
+  const addBot = useCallback(async () => {
+    await call((c) => c.invoke(HubMethods.AddBot));
+  }, [call]);
+
+  const removeBot = useCallback(
+    async (botPlayerId: string) => {
+      await call((c) => c.invoke(HubMethods.RemoveBot, botPlayerId));
+    },
+    [call],
+  );
+
+  const setBotStrength = useCallback(
+    async (aggression: number) => {
+      await call((c) => c.invoke(HubMethods.SetBotStrength, aggression));
+    },
+    [call],
+  );
+
   const leaveRoom = useCallback(async () => {
     await call((c) => c.invoke(HubMethods.LeaveRoom));
   }, [call]);
 
-  return { connected, room, gameState, hand, openRooms, error, createRoom, joinRoom, setReady, startGame, playCard, selectPokerCards, pokerAction, confirmPokerResult, leaveRoom };
+  return { connected, room, gameState, hand, openRooms, error, createRoom, joinRoom, setReady, startGame, playCard, selectPokerCards, pokerAction, confirmPokerResult, addBot, removeBot, setBotStrength, leaveRoom };
 }

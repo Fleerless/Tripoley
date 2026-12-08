@@ -1,8 +1,10 @@
+using Tripoley.Api.Bots;
 using Tripoley.Engine;
 
 namespace Tripoley.Api.Rooms;
 
-public sealed class Room(string code, Random? random = null, TimeProvider? timeProvider = null)
+public sealed class Room(string code, Random? random = null, TimeProvider? timeProvider = null,
+    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null)
 {
     public string Code { get; } = code;
     public RoomState State { get; private set; } = RoomState.Lobby;
@@ -16,6 +18,11 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private static readonly TimeSpan PokerConfirmTimeout = TimeSpan.FromSeconds(30);
     private DateTimeOffset? _pokerConfirmDeadline;
+    private readonly TimeSpan _dealAnimationDuration = dealAnimationDuration ?? TimeSpan.FromSeconds(2);
+    private readonly TimeSpan _heartsRevealDuration = heartsRevealDuration ?? TimeSpan.FromSeconds(7);
+    private DateTimeOffset? _transitionDeadline;
+    private double _botAggression = DefaultBotAggression;
+    private const double DefaultBotAggression = 0.5;
 
     public event Action<string>? MemberAdded;
 
@@ -34,6 +41,69 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
         MemberAdded?.Invoke(userId);
         return member;
+    }
+
+    public RoomMember? AddBot()
+    {
+        lock (_lock)
+        {
+            if (State != RoomState.Lobby) return null;
+            if (_members.Count >= Game.MaxPlayerCount) return null;
+
+            string name = BotNames.PickUnused(_members.Select(member => member.Player.Name), _random);
+            var bot = new RoomMember(new Player(Game.StartingChips, name), $"bot:{Guid.NewGuid()}", isBot: true)
+            {
+                IsReady = true,
+            };
+            _members.Add(bot);
+            RefreshEmptySince();
+            return bot;
+        }
+    }
+
+    public bool RemoveBot(Guid botPlayerId)
+    {
+        lock (_lock)
+        {
+            if (State != RoomState.Lobby) return false;
+
+            var bot = _members.FirstOrDefault(member => member.IsBot && member.Player.Id == botPlayerId);
+            if (bot is null) return false;
+
+            _members.Remove(bot);
+            RefreshEmptySince();
+            return true;
+        }
+    }
+
+    public double BotAggression
+    {
+        get { lock (_lock) { return _botAggression; } }
+    }
+
+    public void SetBotAggression(double value)
+    {
+        if (!double.IsFinite(value)) return;
+        lock (_lock)
+        {
+            _botAggression = Math.Clamp(value, 0.0, 1.0);
+        }
+    }
+
+    public bool HasHumans()
+    {
+        lock (_lock)
+        {
+            return _members.Any(member => !member.IsBot);
+        }
+    }
+
+    public bool HasConnectedHuman()
+    {
+        lock (_lock)
+        {
+            return _members.Any(member => !member.IsBot && member.IsConnected);
+        }
     }
 
     public bool SetReady(string userId, bool isReady)
@@ -83,11 +153,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
             Game = new Game(_members.Select(member => member.Player), _random);
             Game.StartNewDeal();
-            if (Game.GamePhase == GamePhase.DealComplete)
-            {
-                Game.StartHeartsPhase();
-                Game.StartPokerPhase();
-            }
+            BeginDealTransition();
             State = RoomState.InProgress;
             return true;
         }
@@ -221,9 +287,39 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             return true;
         }
 
-        Game.StartHeartsPhase();
-        Game.StartPokerPhase();
+        BeginDealTransition();
         return true;
+    }
+
+    private void BeginDealTransition()
+    {
+        _transitionDeadline = Game?.GamePhase == GamePhase.DealComplete
+            ? _time.GetUtcNow() + _dealAnimationDuration
+            : null;
+    }
+
+    public bool AdvanceTransitionIfDue()
+    {
+        lock (_lock)
+        {
+            if (Game is null || _transitionDeadline is not { } deadline || _time.GetUtcNow() < deadline)
+                return false;
+
+            switch (Game.GamePhase)
+            {
+                case GamePhase.DealComplete:
+                    Game.StartHeartsPhase();
+                    _transitionDeadline = _time.GetUtcNow() + _heartsRevealDuration;
+                    return true;
+                case GamePhase.HeartsInProgress:
+                    Game.StartPokerPhase();
+                    _transitionDeadline = null;
+                    return true;
+                default:
+                    _transitionDeadline = null;
+                    return false;
+            }
+        }
     }
 
     public bool Leave(string userId)
@@ -233,7 +329,9 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             var member = FindMemberNoLock(userId);
             if (member is null) return false;
 
-            if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id))
+            bool otherHumansRemain = _members.Any(other => !other.IsBot && other.UserId != userId);
+
+            if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id) && otherHumansRemain)
             {
                 Game.Abandon(member.Player.Id);
                 if (Game.GamePhase == GamePhase.GameComplete)
@@ -276,7 +374,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
     private void RefreshEmptySince()
     {
-        bool allAway = _members.Count > 0 && _members.All(member => !member.IsConnected);
-        EmptySince = allAway ? EmptySince ?? _time.GetUtcNow() : null;
+        bool anyConnectedHuman = _members.Any(member => !member.IsBot && member.IsConnected);
+        bool away = _members.Count > 0 && !anyConnectedHuman;
+        EmptySince = away ? EmptySince ?? _time.GetUtcNow() : null;
     }
 }

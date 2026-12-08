@@ -17,8 +17,15 @@ internal static class PokerTestDriver
         }
     }
 
+    public static void DriveThroughDealTransition(Room room)
+    {
+        while (room.AdvanceTransitionIfDue()) { }
+    }
+
     public static void DriveToShowdownGate(Room room)
     {
+        DriveThroughDealTransition(room);
+
         Game game = room.Game!;
         if (game.GamePhase != GamePhase.PokerInProgress) return;
 

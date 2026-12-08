@@ -279,6 +279,7 @@ public class RoomTests
         Assert.Equal(GamePhase.WaitingForDeal, room.Game!.GamePhase);
 
         bool advanced = room.AdvanceToNextDeal();
+        PokerTestDriver.DriveThroughDealTransition(room);
 
         Assert.True(advanced);
         Assert.Equal(RoomState.InProgress, room.State);
@@ -394,7 +395,7 @@ public class RoomTests
     public void ForcePokerConfirmIfExpired_ForcesTheGatePastThe30SecondDeadline()
     {
         FakeTimeProvider time = new();
-        Room room = new("ABCD", new Random(1), time);
+        Room room = new("ABCD", new Random(1), time, TimeSpan.Zero, TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -409,9 +410,32 @@ public class RoomTests
     }
 
     [Fact]
+    public void DealTransition_RestsAtEachBeatUntilItsServerTimerElapses()
+    {
+        FakeTimeProvider time = new();
+        Room room = new("ABCD", new Random(1), time,
+            dealAnimationDuration: TimeSpan.FromSeconds(2), heartsRevealDuration: TimeSpan.FromSeconds(7));
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+
+        Assert.Equal(GamePhase.DealComplete, room.Game!.GamePhase);
+        Assert.False(room.AdvanceTransitionIfDue());
+
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.True(room.AdvanceTransitionIfDue());
+        Assert.Equal(GamePhase.HeartsInProgress, room.Game.GamePhase);
+
+        Assert.False(room.AdvanceTransitionIfDue());
+        time.Advance(TimeSpan.FromSeconds(7));
+        Assert.True(room.AdvanceTransitionIfDue());
+        Assert.Equal(GamePhase.PokerInProgress, room.Game.GamePhase);
+    }
+
+    [Fact]
     public void GhostConfirmPoker_AtTheGate_LetsTheTableAdvanceWithoutTheDisconnectedPlayer()
     {
-        Room room = new("ABCD", new Random(1));
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -426,7 +450,7 @@ public class RoomTests
 
     private static Room CreateThreePlayerRoom(Random? random = null)
     {
-        Room room = new("ABCD", random);
+        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         AddReadyMember(room, "user-3", "Cy");
@@ -439,7 +463,7 @@ public class RoomTests
 
     private static Room CreateStartedRoom(Random? random)
     {
-        Room room = new("ABCD", random);
+        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();

@@ -7,6 +7,8 @@ export type GamePhase = "WaitingForDeal" | "DealComplete" | "HeartsInProgress" |
 
 export type PokerActionType = "Check" | "Bet" | "Call" | "Raise" | "Fold";
 
+export type PokerCategory = "HighCard" | "Pair" | "TwoPair" | "ThreeOfAKind" | "Straight" | "Flush" | "FullHouse" | "FourOfAKind" | "StraightFlush";
+
 export type PokerPhase = "SelectingCards" | "Betting" | "AwaitingConfirmation" | "Complete";
 
 export type Rank = "Two" | "Three" | "Four" | "Five" | "Six" | "Seven" | "Eight" | "Nine" | "Ten" | "Jack" | "Queen" | "King" | "Ace";
@@ -59,12 +61,14 @@ export interface PlayerSeatView {
   chipCount: number;
   cardsRemaining: number;
   presence: SeatPresence;
+  isBot: boolean;
 }
 
 export interface PokerAwardView {
   seatIndex: number;
   chips: number;
   hand: CardDto[];
+  category: PokerCategory;
 }
 
 export interface PokerSeatView {
@@ -98,12 +102,15 @@ export interface RoomMemberView {
   name: string;
   isReady: boolean;
   isConnected: boolean;
+  isBot: boolean;
 }
 
 export interface RoomView {
   code: string;
   state: RoomState;
   members: RoomMemberView[];
+  maxPlayers: number;
+  botAggression: number;
 }
 
 export interface SelfView {
@@ -122,13 +129,16 @@ export const ServerEvents = {
 } as const;
 
 export const HubMethods = {
+  AddBot: "AddBot",
   ConfirmPokerResult: "ConfirmPokerResult",
   CreateRoom: "CreateRoom",
   JoinRoom: "JoinRoom",
   LeaveRoom: "LeaveRoom",
   PlayCard: "PlayCard",
   PokerAction: "PokerAction",
+  RemoveBot: "RemoveBot",
   SelectPokerCards: "SelectPokerCards",
+  SetBotStrength: "SetBotStrength",
   SetReady: "SetReady",
   StartGame: "StartGame",
 } as const;

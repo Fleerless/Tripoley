@@ -3,7 +3,9 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
 
-public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null) : IRoomRegistry
+public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
+    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
+    Random? random = null) : IRoomRegistry
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, Room> _roomByUser = new();
@@ -14,7 +16,8 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null) : IR
         while (true)
         {
             string code = GenerateCode();
-            var room = new Room(code, timeProvider: _time);
+            var room = new Room(code, random: random, timeProvider: _time,
+                dealAnimationDuration: dealAnimationDuration, heartsRevealDuration: heartsRevealDuration);
             room.MemberAdded += userId => _roomByUser[userId] = room;
             if (_rooms.TryAdd(code, room)) return room;
         }
@@ -37,7 +40,7 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null) : IR
         room.Leave(userId);
 
         _roomByUser.TryRemove(new KeyValuePair<string, Room>(userId, room));
-        if (room.Members().Count == 0)
+        if (!room.HasHumans())
             Remove(room.Code);
         return room;
     }

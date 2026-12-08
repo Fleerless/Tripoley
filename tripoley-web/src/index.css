@@ -291,6 +291,49 @@ input {
   flex: 1;
   margin: 0;
 }
+.btn-add-bot {
+  width: 100%;
+  margin: 0;
+}
+.bot-tag {
+  font-size: 15px;
+  line-height: 1;
+}
+.dismiss-bot {
+  margin: 0;
+  padding: 2px 10px;
+  line-height: 1;
+  font-size: 16px;
+  color: var(--amber);
+  background: transparent;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+}
+.dismiss-bot:hover {
+  background: rgba(255, 191, 0, 0.14);
+}
+.bot-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.bot-strength label {
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.bot-strength input[type="range"] {
+  flex: 1;
+  accent-color: var(--amber);
+}
+.bot-strength-value {
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 .mat {
   position: relative;
@@ -349,6 +392,10 @@ input {
 }
 .leave-btn:hover {
   background: rgba(255, 191, 0, 0.14);
+}
+.lobby-leave {
+  display: block;
+  margin: 1rem auto 0;
 }
 .status-err {
   color: #ff6b6b;
@@ -665,6 +712,68 @@ input {
   }
 }
 
+.mute-toggle {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 9;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* --- Deal transition animation --- */
+.deal-animation {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.deal-animation-mat .deal-card {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.deal-animation-mobile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.deal-animation-fan {
+  display: flex;
+}
+
+.deal-animation-fan .deal-card + .deal-card {
+  margin-left: -1.1rem;
+}
+
+.deal-animation-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffe6c7;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+.deal-animation-mobile .deal-animation-label {
+  position: static;
+  transform: none;
+}
+
 /* --- Hearts pay-card reveal --- */
 .hearts-reveal-mat {
   position: absolute;
@@ -879,6 +988,13 @@ input {
 .poker-showdown-name {
   min-width: 72px;
   font-weight: bold;
+}
+.poker-showdown-category {
+  min-width: 104px;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffb15c;
 }
 .poker-badge {
   margin-left: auto;
