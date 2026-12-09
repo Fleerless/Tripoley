@@ -184,3 +184,46 @@ describe("Table (desktop)", () => {
     expect(screen.getByText("left")).toBeInTheDocument();
   });
 });
+
+describe("Table (turn banner)", () => {
+  function pokerBetting(currentActorSeatIndex: number | null): GameStateView {
+    const base = makeGame().gameState!;
+    return {
+      ...base,
+      phase: "PokerInProgress",
+      currentTurnSeatIndex: null,
+      poker: {
+        phase: "Betting",
+        pot: 4,
+        currentBet: 2,
+        betLimit: 10,
+        currentActorSeatIndex,
+        seats: [
+          { seatIndex: 0, committed: 2, folded: false, hasSelected: true },
+          { seatIndex: 1, committed: 0, folded: false, hasSelected: true },
+        ],
+      },
+      pokerShowdown: null,
+    } as GameStateView;
+  }
+
+  const pokerHand: SelfView = {
+    seatIndex: 1,
+    hand: myHand,
+    legalPlays: [],
+    pokerSelection: null,
+    legalPokerActions: ["Call", "Fold"],
+  } as SelfView;
+
+  it("announces the turn while the viewer is the poker actor", () => {
+    setViewport(false);
+    render(<Table game={makeGame({ gameState: pokerBetting(1), hand: pokerHand })} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your turn");
+  });
+
+  it("stays quiet when another seat is the poker actor", () => {
+    setViewport(false);
+    render(<Table game={makeGame({ gameState: pokerBetting(0), hand: pokerHand })} />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
