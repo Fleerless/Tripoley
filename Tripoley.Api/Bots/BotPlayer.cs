@@ -10,12 +10,13 @@ public sealed record PokerBettingContext(
     int ToCall,
     int BetLimit,
     int Chips,
+    int MyCommitted,
     double Aggression,
     Random Random);
 
 public static class BotPlayer
 {
-    private const int StrengthSamples = 500;
+    private const int StrengthSamples = 400;
 
     public static Card LowestLegal(IEnumerable<Card> legalPlays, int suitRotation) =>
         legalPlays
@@ -23,8 +24,7 @@ public static class BotPlayer
             .ThenBy(card => ((int)card.Suit + suitRotation) % 4)
             .First();
 
-    public static IReadOnlyList<Card> BestPokerHand(IReadOnlyList<Card> hand) =>
-        Combinations(hand, 5).MaxBy(PokerEvaluator.Evaluate)!;
+    public static IReadOnlyList<Card> BestPokerHand(IReadOnlyList<Card> hand) => BestHand.Of(hand);
 
     public static (PokerActionType Action, int Amount) PokerAction(PokerBettingContext context)
     {
@@ -32,90 +32,141 @@ public static class BotPlayer
         return BetDecision(strength, context);
     }
 
+    public static double Perceive(double trueStrength, double skill, Random random)
+    {
+        double bias = Lerp(OverestimateBias, 0.0, skill);
+        double noise = (random.NextDouble() * 2.0 - 1.0) * Lerp(JudgmentNoise, 0.0, skill);
+        return Math.Clamp(trueStrength + bias + noise, 0.0, 1.0);
+    }
+
     public static double HandStrength(IReadOnlyList<Card> hand, int opponents, Random random, int samples = StrengthSamples)
     {
-        PokerHandRank mine = PokerEvaluator.Evaluate(hand);
+        PokerHandRank mine = PokerEvaluator.Evaluate(BestPokerHand(hand));
         Card[] unseen = [.. Deck.Where(card => !hand.Contains(card))];
 
+        int perHand = Math.Min(hand.Count, unseen.Length);
+        int field = Math.Clamp(opponents, 1, Math.Max(1, unseen.Length / Math.Max(1, perHand)));
+        int needed = field * perHand;
+
         int[] order = [.. Enumerable.Range(0, unseen.Length)];
-        var draw = new Card[5];
+        var oppCards = new Card[perHand];
         int wins = 0;
         int ties = 0;
 
         for (int sample = 0; sample < samples; sample++)
         {
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < needed; i++)
             {
                 int j = random.Next(i, unseen.Length);
                 (order[i], order[j]) = (order[j], order[i]);
-                draw[i] = unseen[order[i]];
             }
 
-            int comparison = mine.CompareTo(PokerEvaluator.Evaluate(draw));
-            if (comparison > 0) wins++;
-            else if (comparison == 0) ties++;
+            bool beaten = false;
+            bool tied = false;
+            for (int opp = 0; opp < field && !beaten; opp++)
+            {
+                for (int c = 0; c < perHand; c++) oppCards[c] = unseen[order[opp * perHand + c]];
+                int cmp = mine.CompareTo(PokerEvaluator.Evaluate(BestHand.Of(oppCards)));
+                if (cmp < 0) beaten = true;
+                else if (cmp == 0) tied = true;
+            }
+
+            if (beaten) continue;
+            if (tied) ties++;
+            else wins++;
         }
 
-        double beatsOne = (wins + 0.5 * ties) / samples;
-        return Math.Pow(beatsOne, Math.Max(1, opponents));
+        return (wins + 0.5 * ties) / samples;
     }
 
     public static (PokerActionType Action, int Amount) BetDecision(double strength, PokerBettingContext context)
     {
         bool Legal(PokerActionType action) => context.LegalActions.Contains(action);
 
-        double aggression = Math.Clamp(context.Aggression, 0.0, 1.0);
-        double betThreshold = Lerp(0.72, 0.42, aggression);
-        double raiseThreshold = Lerp(0.88, 0.60, aggression);
-        double callSlack = Lerp(0.0, 0.12, aggression);
+        double skill = Math.Clamp(context.Aggression, 0.0, 1.0);
+        double betThreshold = BetThreshold(skill);
+        double raiseThreshold = RaiseThreshold(skill);
+        double callSlack = Lerp(0.0, 0.12, skill);
+
+        int budget = CommitCeiling(strength, skill, context.BetLimit);
+        int room = budget - context.MyCommitted;
+        bool strong = strength >= raiseThreshold;
+        bool slowPlay = strong && context.Random.NextDouble() < Lerp(0.0, MaxSlowPlayChance, skill);
 
         if (Legal(PokerActionType.Check))
         {
-            return Legal(PokerActionType.Bet) && strength >= betThreshold
-                ? (PokerActionType.Bet, Sized(strength, Math.Min(context.BetLimit, context.Chips)))
-                : (PokerActionType.Check, 0);
+            if (Legal(PokerActionType.Bet) && strength >= betThreshold && !slowPlay && room >= 1)
+            {
+                int size = Math.Min(Sized(strength, betThreshold, skill, Math.Min(context.BetLimit, context.Chips)), room);
+                if (size >= 1) return (PokerActionType.Bet, size);
+            }
+            return (PokerActionType.Check, 0);
         }
 
-        if (Legal(PokerActionType.Raise) && strength >= raiseThreshold)
+        if (context.MyCommitted + context.ToCall > budget)
         {
-            return (PokerActionType.Raise, Sized(strength, Math.Min(context.BetLimit, context.Chips - context.ToCall)));
+            return (PokerActionType.Fold, 0);
+        }
+
+        if (Legal(PokerActionType.Raise) && strong && !slowPlay)
+        {
+            int raiseMax = Math.Min(context.BetLimit, context.Chips - context.ToCall);
+            int size = Math.Min(Sized(strength, raiseThreshold, skill, raiseMax), room - context.ToCall);
+            if (size >= 1) return (PokerActionType.Raise, size);
         }
 
         if (Legal(PokerActionType.Call))
         {
             double potOdds = context.ToCall / (double)(context.Pot + context.ToCall);
-            if (strength + callSlack >= potOdds) return (PokerActionType.Call, 0);
+            double perceived = Perceive(strength, skill, context.Random);
+            if (strong || perceived + callSlack >= potOdds) return (PokerActionType.Call, 0);
         }
 
         return (PokerActionType.Fold, 0);
     }
 
-    private static int Sized(double strength, int max) =>
-        Math.Clamp((int)Math.Round(max * strength), 1, Math.Max(1, max));
+    private const double OverestimateBias = 0.2;
+    private const double JudgmentNoise = 0.15;
+    private const double MaxSlowPlayChance = 0.2;
+    private const double LowSkillRaises = 0.6;
+    private const double HighSkillRaises = 20.0;
+    private const double ZeroSkillExponent = 4.0;
+    private const double FullSkillExponent = 1.0;
+
+    private const double CautiousTier = 1.0 / 3.0;
+    private const double ModerateTier = 2.0 / 3.0;
+    private const double CautiousFraction = 0.25;
+    private const double ModerateFraction = 0.6;
+    private const double StrongFraction = 1.0;
+
+    private static double BetThreshold(double skill) => Lerp(0.90, 0.15, skill);
+
+    private static double RaiseThreshold(double skill) => Lerp(0.98, 0.25, skill);
+
+    public static int CommitCeiling(double strength, double skill, int betLimit)
+    {
+        double exponent = Lerp(ZeroSkillExponent, FullSkillExponent, skill);
+        double raises = Lerp(LowSkillRaises, HighSkillRaises, skill) * Math.Pow(Math.Clamp(strength, 0.0, 1.0), exponent);
+        return Math.Max(1, (int)Math.Round(betLimit * raises, MidpointRounding.AwayFromZero));
+    }
+
+    private static int Sized(double strength, double threshold, double skill, int max)
+    {
+        double margin = Math.Clamp((strength - threshold) / (1.0 - threshold), 0.0, 1.0);
+        double tierFraction = margin switch
+        {
+            < CautiousTier => CautiousFraction,
+            < ModerateTier => ModerateFraction,
+            _ => StrongFraction,
+        };
+
+        double skillScale = Lerp(0.2, 1.0, skill);
+        int amount = (int)Math.Round(max * tierFraction * skillScale, MidpointRounding.AwayFromZero);
+        return Math.Clamp(amount, 1, max);
+    }
 
     private static double Lerp(double from, double to, double t) => from + (to - from) * t;
 
     private static readonly Card[] Deck =
         [.. Enum.GetValues<Suit>().SelectMany(suit => Enum.GetValues<Rank>().Select(rank => new Card(suit, rank)))];
-
-    private static IEnumerable<IReadOnlyList<Card>> Combinations(IReadOnlyList<Card> cards, int k)
-    {
-        int n = cards.Count;
-        if (k > n) yield break;
-
-        var indices = new int[k];
-        for (int i = 0; i < k; i++) indices[i] = i;
-
-        while (true)
-        {
-            yield return indices.Select(i => cards[i]).ToList();
-
-            int pivot = k - 1;
-            while (pivot >= 0 && indices[pivot] == n - k + pivot) pivot--;
-            if (pivot < 0) yield break;
-
-            indices[pivot]++;
-            for (int i = pivot + 1; i < k; i++) indices[i] = indices[i - 1] + 1;
-        }
-    }
 }

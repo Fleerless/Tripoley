@@ -121,16 +121,17 @@ public sealed class BotDriver(
 
                     case PokerPhase.Betting:
                         int actor = round.CurrentActorIndex;
-                        if (BotUserIdForSeat(actor) is { } betUser && round.SelectedCards(actor) is { } myFive)
+                        if (BotUserIdForSeat(actor) is { } betUser && round.SelectedCards(actor) is not null)
                         {
                             var context = new PokerBettingContext(
-                                myFive,
+                                deal.Seats[actor].Hand.Cards,
                                 ActiveOpponentCount(round, deal.Seats.Count),
                                 round.LegalActions(actor),
                                 game.Pools.Pot.ChipCount,
                                 game.Pools.Pot.AmountToCall(actor),
                                 round.BetLimit,
                                 deal.Seats[actor].Player.ChipCount,
+                                game.Pools.Pot.CommittedBy(actor),
                                 aggression,
                                 random);
                             var (botAction, amount) = BotPlayer.PokerAction(context);

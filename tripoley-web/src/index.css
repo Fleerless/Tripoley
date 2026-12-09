@@ -330,7 +330,8 @@ input {
   accent-color: var(--amber);
 }
 .bot-strength-value {
-  min-width: 40px;
+  flex: 0 0 48px;
+  width: 48px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
