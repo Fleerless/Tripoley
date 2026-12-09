@@ -431,8 +431,9 @@ input {
 .seat.active .nameplate {
   border-color: var(--amber);
   box-shadow:
-    0 0 22px rgba(255, 177, 92, 0.75),
+    0 0 10px rgba(255, 177, 92, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: turn-glow 1.4s ease-in-out infinite;
 }
 .seat-name {
   font-size: 13px;
@@ -548,11 +549,76 @@ input {
   cursor: pointer;
   border-color: var(--amber);
   box-shadow:
-    0 0 18px rgba(255, 177, 92, 0.9),
+    0 0 10px rgba(255, 177, 92, 0.5),
     0 3px 8px rgba(0, 0, 0, 0.55);
+  animation: turn-glow 1.4s ease-in-out infinite;
 }
 .card-playable:hover {
-  box-shadow: 0 0 28px var(--amber);
+  filter: drop-shadow(0 0 16px var(--amber));
+  animation: none;
+}
+
+@keyframes turn-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px rgba(255, 177, 92, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgba(255, 177, 92, 0.95));
+  }
+}
+
+.turn-banner {
+  align-self: center;
+  z-index: 6;
+  padding: 7px 20px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #3a2c16, #241a0d);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  box-shadow: 0 0 22px rgba(255, 177, 92, 0.6);
+  animation:
+    turn-banner-in 0.25s ease-out,
+    turn-banner-pulse 1.4s ease-in-out infinite;
+}
+.mat .turn-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.table-mobile .turn-banner {
+  margin-bottom: 4px;
+}
+@keyframes turn-banner-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes turn-banner-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(255, 177, 92, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(255, 177, 92, 0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-playable,
+  .seat.active .nameplate,
+  .seat-chip.active,
+  .turn-banner {
+    animation: none;
+  }
 }
 .card-index {
   position: absolute;
@@ -637,8 +703,9 @@ input {
   .seat-chip.active {
     border-color: var(--amber);
     box-shadow:
-      0 0 18px rgba(255, 177, 92, 0.7),
+      0 0 10px rgba(255, 177, 92, 0.5),
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    animation: turn-glow 1.4s ease-in-out infinite;
   }
   .seat-chip-name {
     font-size: 12px;
