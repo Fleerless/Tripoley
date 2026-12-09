@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.6](https://github.com/Fleerless/Tripoley/compare/v0.1.5...v0.1.6) (2026-12-09)
+
+
+### Features
+
+* rework bot poker betting around a skill-scaled commitment budget ([6228ece](https://github.com/Fleerless/Tripoley/commit/6228ecef680ead50130dccf98e8496f26bc7feb1))
+* rework bot poker betting around a skill-scaled commitment budget ([3934c91](https://github.com/Fleerless/Tripoley/commit/3934c916972add1991e19673b323227335faad88))
+
 ## [0.1.5](https://github.com/Fleerless/Tripoley/compare/v0.1.4...v0.1.5) (2026-12-07)
 
 
