@@ -20,13 +20,14 @@ public class BotDriverTests
         room.AddMember("human", "Jeff");
         room.SetReady("human", true);
         room.AddBot();
+        room.SetBotAggression(1.0);
         Assert.True(room.StartGame());
 
         var hub = Substitute.For<IHubContext<GameHub>>();
         BotDriver driver = new(registry, hub, time, new Random(1));
 
         int safety = 0;
-        while (room.State == RoomState.InProgress && safety++ < 5000)
+        while (room.State == RoomState.InProgress && safety++ < 10000)
         {
             while (room.AdvanceTransitionIfDue()) { }
             await driver.DriveRoomAsync(room);

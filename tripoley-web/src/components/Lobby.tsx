@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Game } from "../useGame";
 import type { RoomView } from "../api/contracts";
 import { ConnectionStatus } from "./ConnectionStatus";
@@ -9,12 +9,13 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
   const canStart = room.members.length >= 2 && everyoneReadyAndPresent;
   const hasBots = room.members.some((member) => member.isBot);
 
-  const [strength, setStrength] = useState(room.botAggression);
-  const [syncedStrength, setSyncedStrength] = useState(room.botAggression);
-  if (syncedStrength !== room.botAggression) {
-    setSyncedStrength(room.botAggression);
-    setStrength(room.botAggression);
-  }
+  const serverStrength = Number.isFinite(room.botAggression) ? room.botAggression : 0.5;
+  const [strength, setStrength] = useState(serverStrength);
+  const lastSent = useRef(serverStrength);
+
+  useEffect(() => {
+    if (serverStrength !== lastSent.current) setStrength(serverStrength);
+  }, [serverStrength]);
 
   return (
     <div className="screen">
@@ -84,6 +85,7 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
               onChange={(e) => {
                 const value = Number(e.target.value);
                 setStrength(value);
+                lastSent.current = value;
                 void game.setBotStrength(value);
               }}
             />
