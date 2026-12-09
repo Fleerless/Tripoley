@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/Fleerless/Tripoley/compare/v0.1.6...v0.1.7) (2026-12-09)
+
+
+### Features
+
+* notify and highlight the player whose turn it is ([#76](https://github.com/Fleerless/Tripoley/issues/76)) ([4963104](https://github.com/Fleerless/Tripoley/commit/4963104d1ab278405dda9c1da6c7f8bea4de3a16))
+
 ## [0.1.6](https://github.com/Fleerless/Tripoley/compare/v0.1.5...v0.1.6) (2026-12-09)
 
 
