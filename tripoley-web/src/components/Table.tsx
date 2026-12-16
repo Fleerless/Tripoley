@@ -20,10 +20,15 @@ export function Table({ game }: { game: Game }) {
   const { muted, toggleMuted } = useMuted();
   useShuffleSound(gs?.phase, muted);
 
-  const isMyTurn =
+  const isMichiganTurn =
     mySeatIndex !== null &&
-    ((gs?.phase === "MichiganRummyInProgress" && gs.currentTurnSeatIndex === mySeatIndex) ||
-      (gs?.poker?.phase === "Betting" && gs.poker.currentActorSeatIndex === mySeatIndex));
+    gs?.phase === "MichiganRummyInProgress" &&
+    gs.currentTurnSeatIndex === mySeatIndex;
+  const isMyTurn =
+    isMichiganTurn ||
+    (mySeatIndex !== null &&
+      gs?.poker?.phase === "Betting" &&
+      gs.poker.currentActorSeatIndex === mySeatIndex);
   useTurnSound(isMyTurn, muted);
 
   const muteButton = (
@@ -72,7 +77,7 @@ export function Table({ game }: { game: Game }) {
             </AnimatePresence>
           </div>
 
-          <TurnBanner show={isMyTurn} />
+          <TurnBanner show={isMichiganTurn} />
           {self && (
             <div className="self-row">
               <SeatChip seat={self} isTurn={self.seatIndex === gs?.currentTurnSeatIndex} isSelf />
@@ -98,7 +103,7 @@ export function Table({ game }: { game: Game }) {
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
         <PokerPanel game={game} />
-        <TurnBanner show={isMyTurn} />
+        <TurnBanner show={isMichiganTurn} />
 
         {ordered.map((seat, i) => {
           const isSelf = seat.seatIndex === mySeatIndex;

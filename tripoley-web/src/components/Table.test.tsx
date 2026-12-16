@@ -215,10 +215,16 @@ describe("Table (turn banner)", () => {
     legalPokerActions: ["Call", "Fold"],
   } as SelfView;
 
-  it("announces the turn while the viewer is the poker actor", () => {
+  it("announces your turn during the Michigan round", () => {
+    setViewport(false);
+    render(<Table game={makeGame()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your turn");
+  });
+
+  it("hides the turn banner during poker betting, even when you are the actor", () => {
     setViewport(false);
     render(<Table game={makeGame({ gameState: pokerBetting(1), hand: pokerHand })} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Your turn");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("stays quiet when another seat is the poker actor", () => {
