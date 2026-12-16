@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.0](https://github.com/Fleerless/Tripoley/compare/v0.1.6...v0.2.0) (2026-12-16)
+
+
+### Features
+
+* add link-preview thumbnail and card favicon ([#85](https://github.com/Fleerless/Tripoley/issues/85)) ([76c4c93](https://github.com/Fleerless/Tripoley/commit/76c4c93943a95eb7b136a2e1911d717a53470af4)), closes [#81](https://github.com/Fleerless/Tripoley/issues/81)
+* add persistent accounts, Google sign-in, and chip wallet ([#78](https://github.com/Fleerless/Tripoley/issues/78)) ([944b5ec](https://github.com/Fleerless/Tripoley/commit/944b5ec26f1c7ee2f23bb83b2cea04b3541c804c))
+* notify and highlight the player whose turn it is ([#76](https://github.com/Fleerless/Tripoley/issues/76)) ([4963104](https://github.com/Fleerless/Tripoley/commit/4963104d1ab278405dda9c1da6c7f8bea4de3a16))
+
+
+### Bug Fixes
+
+* fit the mobile game screen to the viewport ([#83](https://github.com/Fleerless/Tripoley/issues/83)) ([934550a](https://github.com/Fleerless/Tripoley/commit/934550a71a18a3dd41e85bc595419a45affd9b34)), closes [#80](https://github.com/Fleerless/Tripoley/issues/80)
+* show the turn banner only during the Michigan round ([#84](https://github.com/Fleerless/Tripoley/issues/84)) ([d825c9e](https://github.com/Fleerless/Tripoley/commit/d825c9e653f76136bb20fadb2f8f8a145b5fad28)), closes [#79](https://github.com/Fleerless/Tripoley/issues/79)
+* stop the turn banner from covering the top opponent's card ([#82](https://github.com/Fleerless/Tripoley/issues/82)) ([5bc599c](https://github.com/Fleerless/Tripoley/commit/5bc599c00b0064f7c6a5fddcb1bd053432b0c8af)), closes [#79](https://github.com/Fleerless/Tripoley/issues/79)
+
+
+### Miscellaneous Chores
+
+* release 0.2.0 ([97dd8c0](https://github.com/Fleerless/Tripoley/commit/97dd8c07f8ae7956dd57242b411671ed3f9e05f1))
+
 ## [0.1.6](https://github.com/Fleerless/Tripoley/compare/v0.1.5...v0.1.6) (2026-12-09)
 
 
