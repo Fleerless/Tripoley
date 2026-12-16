@@ -16,7 +16,7 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   color: #e9e2d2;
   font-family: "Orbitron", system-ui, sans-serif;
   background:
@@ -69,7 +69,7 @@ body::after {
 #root {
   position: relative;
   z-index: 1;
-  min-height: 100vh;
+  min-height: 100svh;
 }
 .app {
   position: relative;
@@ -400,7 +400,7 @@ input {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 3vh;
+  bottom: 3svh;
   z-index: 6;
   display: flex;
   justify-content: center;
@@ -684,7 +684,7 @@ input {
   .app {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    min-height: 100svh;
     padding: 12px 10px;
   }
 
@@ -695,7 +695,7 @@ input {
 
   .screen {
     max-width: none;
-    padding-top: 72px;
+    padding-top: 40px;
   }
   .btn-primary,
   .btn-start,
@@ -708,6 +708,14 @@ input {
   }
   .lobby-actions {
     flex-direction: column;
+  }
+
+  /* Bound the in-game screen to the visible viewport so it never scrolls or
+     gets clipped by the URL bar; the flexible center (.mobile-center) absorbs
+     the slack. svh = the viewport height with the browser chrome shown. */
+  .app:has(.table-mobile) {
+    height: 100svh;
+    overflow: hidden;
   }
 
   .table-mobile {
@@ -815,6 +823,44 @@ input {
     bottom: auto;
     background: none;
     padding: 6px 10px 10px;
+  }
+
+  /* Poker showdown with many players: shrink each hand to a short row of mini
+     cards and cap the panel height (scroll inside it) so no result, including
+     the winner, runs off the bounded game screen. */
+  .poker-panel {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .poker-showdown-row {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding: 2px 6px;
+  }
+  .poker-showdown-name,
+  .poker-showdown-category {
+    min-width: 0;
+  }
+  .poker-showdown-category {
+    font-size: 0.7rem;
+  }
+  .poker-showdown .card {
+    width: 24px;
+    height: 34px;
+    border-radius: 4px;
+  }
+  .poker-showdown .card-rank {
+    font-size: 8px;
+  }
+  .poker-showdown .card-suit {
+    font-size: 7px;
+  }
+  .poker-showdown .card-pip {
+    font-size: 14px;
+  }
+  .poker-showdown .card-index {
+    top: 2px;
+    left: 2px;
   }
 }
 
