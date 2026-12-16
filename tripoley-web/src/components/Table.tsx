@@ -2,7 +2,7 @@ import { AnimatePresence, LayoutGroup } from "motion/react";
 import type { Game } from "../useGame";
 import { orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
 import { useIsMobile } from "../useIsMobile";
-import { useMuted, useShuffleSound } from "../sound";
+import { useMuted, useShuffleSound, useTurnSound } from "../sound";
 import { CenterPile } from "./CenterPile";
 import { DealAnimation } from "./DealAnimation";
 import { HandDock } from "./HandDock";
@@ -11,6 +11,7 @@ import { PokerPanel } from "./PokerPanel";
 import { Pools } from "./Pools";
 import { Seat } from "./Seat";
 import { SeatChip } from "./SeatChip";
+import { TurnBanner } from "./TurnBanner";
 
 export function Table({ game }: { game: Game }) {
   const gs = game.gameState;
@@ -18,6 +19,17 @@ export function Table({ game }: { game: Game }) {
   const isMobile = useIsMobile();
   const { muted, toggleMuted } = useMuted();
   useShuffleSound(gs?.phase, muted);
+
+  const isMichiganTurn =
+    mySeatIndex !== null &&
+    gs?.phase === "MichiganRummyInProgress" &&
+    gs.currentTurnSeatIndex === mySeatIndex;
+  const isMyTurn =
+    isMichiganTurn ||
+    (mySeatIndex !== null &&
+      gs?.poker?.phase === "Betting" &&
+      gs.poker.currentActorSeatIndex === mySeatIndex);
+  useTurnSound(isMyTurn, muted);
 
   const muteButton = (
     <button
@@ -65,6 +77,7 @@ export function Table({ game }: { game: Game }) {
             </AnimatePresence>
           </div>
 
+          <TurnBanner show={isMichiganTurn} />
           {self && (
             <div className="self-row">
               <SeatChip seat={self} isTurn={self.seatIndex === gs?.currentTurnSeatIndex} isSelf />
@@ -90,6 +103,7 @@ export function Table({ game }: { game: Game }) {
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
         <PokerPanel game={game} />
+        <TurnBanner show={isMichiganTurn} />
 
         {ordered.map((seat, i) => {
           const isSelf = seat.seatIndex === mySeatIndex;

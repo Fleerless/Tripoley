@@ -4,6 +4,7 @@ using NSubstitute;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
 using Tripoley.Api.Rooms;
+using Tripoley.Data;
 using Tripoley.Engine;
 
 namespace Tripoley.Api.Tests;
@@ -13,6 +14,14 @@ public class GameHubTests
     private static GameHub BuildHub(
         IRoomRegistry registry,
         string identity,
+        out IHubCallerClients clients,
+        out IGroupManager groups)
+        => BuildHub(registry, identity, TestServices.NoAccounts(), out clients, out groups);
+
+    private static GameHub BuildHub(
+        IRoomRegistry registry,
+        string identity,
+        IAccountRepository accounts,
         out IHubCallerClients clients,
         out IGroupManager groups)
     {
@@ -36,7 +45,8 @@ public class GameHubTests
         context.ConnectionId.Returns(identity);
         context.UserIdentifier.Returns(identity);
 
-        return new GameHub(registry, NullLogger<GameHub>.Instance) { Clients = clients, Groups = groups, Context = context };
+        return new GameHub(registry, accounts, TestServices.Settlement(), NullLogger<GameHub>.Instance)
+        { Clients = clients, Groups = groups, Context = context };
     }
 
     private static TProxy Cached<TProxy>(Dictionary<string, TProxy> cache, string key, Func<TProxy> factory)
@@ -78,19 +88,12 @@ public class GameHubTests
     }
 
     [Fact]
-    public async Task CreateRoom_WithBlankName_Throws()
-    {
-        var hub = BuildHub(NewRegistry(), "c1", out _, out _);
-        await Assert.ThrowsAsync<HubException>(() => hub.CreateRoom("   "));
-    }
-
-    [Fact]
-    public async Task CreateRoom_WithAName_RegistersTheRoomAndJoinsItsGroup()
+    public async Task CreateRoom_RegistersTheRoomAndJoinsItsGroup()
     {
         var registry = NewRegistry();
         var hub = BuildHub(registry, "c1", out _, out var groups);
 
-        RoomView view = await hub.CreateRoom("Jeff");
+        RoomView view = await hub.CreateRoom();
 
         Assert.False(string.IsNullOrWhiteSpace(view.Code));
         Room? room = registry.Find(view.Code);
@@ -104,23 +107,23 @@ public class GameHubTests
     {
         var registry = NewRegistry();
         var hub = BuildHub(registry, "c1", out _, out _);
-        await hub.CreateRoom("Jeff");
+        await hub.CreateRoom();
 
-        await Assert.ThrowsAsync<HubException>(() => hub.CreateRoom("Jeff Again"));
+        await Assert.ThrowsAsync<HubException>(() => hub.CreateRoom());
     }
 
     [Fact]
     public async Task JoinRoom_WithBlankCode_Throws()
     {
         var hub = BuildHub(NewRegistry(), "c1", out _, out _);
-        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom("   ", "Jeff"));
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom("   "));
     }
 
     [Fact]
     public async Task JoinRoom_WithUnknownCode_Throws()
     {
         var hub = BuildHub(NewRegistry(), "c1", out _, out _);
-        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom("ZZZZZZ", "Jeff"));
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom("ZZZZZZ"));
     }
 
     [Fact]
@@ -131,7 +134,7 @@ public class GameHubTests
         room.AddMember("c0", "Alice");
         var hub = BuildHub(registry, "c1", out _, out _);
 
-        RoomView view = await hub.JoinRoom(room.Code, "Bob");
+        RoomView view = await hub.JoinRoom(room.Code);
 
         Assert.Equal(room.Code, view.Code);
         Assert.NotNull(room.FindMember("c1"));
@@ -157,7 +160,7 @@ public class GameHubTests
         Room room = StartedRoom(registry);
         var hub = BuildHub(registry, "late", out _, out _);
 
-        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom(room.Code, "Latecomer"));
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom(room.Code));
     }
 
     [Fact]
@@ -206,6 +209,57 @@ public class GameHubTests
         await hub.StartGame();
 
         Assert.Equal(RoomState.InProgress, room.State);
+    }
+
+    private static (IRoomRegistry registry, Room room) AccountRoom(BuyInResult buyIn, out IAccountRepository accounts)
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice", Guid.NewGuid());
+        room.AddMember("c1", "Bob", Guid.NewGuid());
+        room.SetReady("c0", true);
+        room.SetReady("c1", true);
+        accounts = Substitute.For<IAccountRepository>();
+        accounts.TryBuyInAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(buyIn);
+        return (registry, room);
+    }
+
+    [Fact]
+    public async Task StartGame_WithAccountsThatCanAfford_DebitsAndStarts()
+    {
+        var (registry, room) = AccountRoom(BuyInResult.Success, out var accounts);
+        var hub = BuildHub(registry, "c0", accounts, out _, out _);
+
+        await hub.StartGame();
+
+        Assert.Equal(RoomState.InProgress, room.State);
+        await accounts.Received(1).TryBuyInAsync(
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 2), Game.StartingChips, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StartGame_WhenAnAccountCannotAfford_FailsWithoutStarting()
+    {
+        var (registry, room) = AccountRoom(BuyInResult.InsufficientFunds, out var accounts);
+        var hub = BuildHub(registry, "c0", accounts, out _, out _);
+
+        var ex = await Assert.ThrowsAsync<HubException>(() => hub.StartGame());
+
+        Assert.Contains("chips", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(RoomState.Lobby, room.State);
+    }
+
+    [Fact]
+    public async Task StartGame_WhenAnAccountHasNoRow_AsksToSignInAgain()
+    {
+        var (registry, room) = AccountRoom(BuyInResult.UnknownAccount, out var accounts);
+        var hub = BuildHub(registry, "c0", accounts, out _, out _);
+
+        var ex = await Assert.ThrowsAsync<HubException>(() => hub.StartGame());
+
+        Assert.Contains("sign in again", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(RoomState.Lobby, room.State);
     }
 
     [Fact]
@@ -291,7 +345,7 @@ public class GameHubTests
         var registry = NewRegistry();
         var hub = BuildHub(registry, "c1", out var clients, out _);
 
-        RoomView view = await hub.CreateRoom("Jeff");
+        RoomView view = await hub.CreateRoom();
 
         var rooms = LastMessage<IReadOnlyList<OpenRoomView>>(clients.Group(LobbyGroup), ClientEvents.OpenRoomsUpdated);
         Assert.Contains(rooms, room => room.Code == view.Code);
@@ -305,10 +359,11 @@ public class GameHubTests
         room.AddMember("c0", "Alice");
         var hub = BuildHub(registry, "c1", out var clients, out _);
 
-        await hub.JoinRoom(room.Code, "Bob");
+        await hub.JoinRoom(room.Code);
 
         RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
-        Assert.Contains(lobby.Members, member => member.Name == "Bob");
+        Assert.Equal(2, lobby.Members.Count);
+        Assert.Contains(lobby.Members, member => member.Name == "Alice");
     }
 
     [Fact]

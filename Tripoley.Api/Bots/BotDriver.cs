@@ -10,6 +10,7 @@ using Tripoley.Engine;
 public sealed class BotDriver(
     IRoomRegistry registry,
     IHubContext<GameHub> hub,
+    WalletSettlementService settlement,
     TimeProvider time,
     Random? random = null) : BackgroundService
 {
@@ -52,6 +53,7 @@ public sealed class BotDriver(
                 if (!room.TryPlayCard(move.UserId, move.Card)) return;
                 if (room.AdvanceToNextDeal())
                 {
+                    await settlement.SettleAsync(room);
                     await GameBroadcaster.BroadcastProgressAsync(hub.Clients, room);
                     return;
                 }

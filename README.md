@@ -21,6 +21,7 @@ Players share one board over a real-time connection and compete across a round o
 - **Server-authoritative real-time multiplayer.** A SignalR hub validates every move against a pure game engine, so the client is a renderer, not a referee.
 - **Hidden information done correctly.** Opponents' hands and the undealt widow are never sent to a client, only counts. Each connection receives a per-player projection of the same shared state.
 - **Resilience under real network conditions.** Players reconnect into their existing seat after a drop, refresh, or network blip, backed by a stable signed session identity and jittered client retry.
+- **Accounts and a persistent chip wallet.** Google sign-in backs a PostgreSQL-stored account and chip balance; a game draws a buy-in from the wallet and settles the remainder back when it ends. Guests can still play a quick game without an account.
 - **A tested, gated codebase.** xUnit and Vitest suites run on every push behind an 85% line-coverage floor, code-style verification, and a generated-contract check that keeps the C# and TypeScript types in sync.
 - **Shipped, not just built.** Deployed to AWS through a GitHub Actions pipeline using OIDC (no long-lived cloud keys).
 
@@ -30,9 +31,10 @@ Players share one board over a real-time connection and compete across a round o
 | ------------ | ------ |
 | Game engine  | C# 14 class library (`Tripoley.Engine`), pure logic, no I/O |
 | API / realtime | ASP.NET Core (.NET 10) minimal hosting + SignalR (`Tripoley.Api`) |
-| Auth         | Anonymous signed JWT session tokens (stable identity for reconnect) |
+| Auth         | Google sign-in or guest play, issued as signed JWT session tokens (stable identity for reconnect) |
+| Persistence  | PostgreSQL via EF Core (`Tripoley.Data`) for accounts and the chip wallet; game state stays in memory |
 | Client       | React + TypeScript + Vite + `@microsoft/signalr` |
-| Tests        | xUnit (.NET) and Vitest (web), coverage gated by coverlet |
+| Tests        | xUnit (.NET, with Testcontainers for the database) and Vitest (web), coverage gated by coverlet |
 | CI/CD        | GitHub Actions: build, test, lint, format, contract check, deploy |
 | Hosting      | AWS Elastic Beanstalk (API) + S3 and CloudFront (client), `us-west-2` |
 
@@ -67,6 +69,7 @@ The engine is a pure library with no I/O: given a game state and a proposed move
 | ------- | ---- |
 | `Tripoley.Engine` | Game rules and state transitions. Pure, deterministic, heavily unit-tested. |
 | `Tripoley.Api` | SignalR hub, room lifecycle, session auth, and the hidden-hand projection. |
+| `Tripoley.Data` | EF Core `DbContext`, the `Account` entity, and the account/wallet repository (PostgreSQL). |
 | `Tripoley.ContractGen` | Reflects over the API's DTOs and emits the client's TypeScript contracts. |
 | `tripoley-web` | React client: lobby, table, and the 80s mat. |
 | `*.Tests` | xUnit test suites for the engine and the API. |
@@ -77,11 +80,21 @@ The server's contract records are the single source of truth. `Tripoley.Contract
 
 ### State, identity, and reconnect
 
-Room and game state live in memory behind the `IRoomRegistry` seam, so the hub depends on an interface rather than a concrete store. Each client mints an anonymous, signed JWT on first load and keeps it; that token, not the transient SignalR connection id, is the player's identity. A dropped connection therefore returns to the same seat, and an `IdleRoomSweeper` background service reaps rooms only once every member has been gone past a timeout.
+Room and game state live in memory behind the `IRoomRegistry` seam, so the hub depends on an interface rather than a concrete store. Each client holds a signed JWT (from Google sign-in or a guest session) and keeps it; that token, not the transient SignalR connection id, is the player's identity. A dropped connection therefore returns to the same seat, and an `IdleRoomSweeper` background service reaps rooms only once every member has been gone past a timeout.
+
+### Accounts and the chip wallet
+
+A player either signs in with Google or plays as a guest. Google sign-in find-or-creates a persistent account (keyed by the Google subject) with a unique username and a chip balance; the display name is prefilled from Google and confirmed once. Guests get an ephemeral identity and a fixed stake that resets each session. Either way the server issues the same kind of signed session token, so everything downstream (reconnect, hidden-hand projection) is unchanged.
+
+The wallet is the one piece of durable state, kept behind the `IAccountRepository` seam so game logic never talks to EF Core directly:
+
+- **Buy-in.** Starting a game debits a fixed stake from each account player in a single guarded `UPDATE` wrapped in a transaction; if the game cannot start, the debit rolls back. Guests and bots are never charged.
+- **Settlement.** When a game ends, each account player's remaining chips are written back to their wallet exactly once (a one-shot, lock-guarded snapshot), whether the game completes through normal play, a bot playing the last card, a player leaving, or an idle room being reaped.
+- **Dev vs prod.** Local development runs PostgreSQL via `docker compose`; the schema is applied by EF Core migrations on startup. The provider is Postgres in every environment, so there is one migration set and no dev/prod schema drift.
 
 ### Scaling and reconnect boundaries
 
-Room and game state is held in memory on a single server instance (an intentional decision for this stage: no database until match history or horizontal scaling actually requires one). This shapes what reconnect can and cannot do:
+Room and game state is held in memory on a single server instance (an intentional decision for this stage; the database stores only durable accounts and wallets, never in-flight game state). This shapes what reconnect can and cannot do:
 
 - **Client drops reconnect cleanly.** A player keeps a stable identity (a signed session token), so a dropped connection, refresh, or brief network blip reclaims the same seat. The idle sweeper evicts rooms only after every member has been disconnected past its timeout.
 - **A server restart or redeploy ends in-progress games.** State lives in process memory, so it does not survive a restart; the session token outlives the room but the room is gone.
@@ -102,10 +115,13 @@ Every push and pull request runs build, test with the coverage gate, web lint/te
 
 ## Running locally
 
-Prerequisites: the **.NET 10 SDK** and **Node 22+**.
+Prerequisites: the **.NET 10 SDK**, **Node 22+**, and **Docker** (for the local PostgreSQL).
 
 ```bash
-# API (http://localhost:5106)
+# PostgreSQL for accounts and the chip wallet
+docker compose up -d db
+
+# API (http://localhost:5106) — applies EF Core migrations on startup
 dotnet run --project Tripoley.Api
 
 # Web client (http://localhost:5173), in a second terminal
@@ -114,7 +130,7 @@ npm install
 npm run dev
 ```
 
-A development JWT signing key ships in `appsettings.Development.json`; production supplies its own via configuration.
+A development JWT signing key and the local database connection string ship in `appsettings.Development.json`; production supplies its own via configuration. Google sign-in is optional locally: without a `VITE_GOOGLE_CLIENT_ID` (see `tripoley-web/.env.example`) the welcome card offers guest play only.
 
 ```bash
 # Run all tests with the coverage gate
@@ -138,9 +154,10 @@ Gameplay follows the standard Tripoli / Tripoley rules published by Pagat: <http
 - [x] SignalR API with lobby, rooms, hidden hands, and reconnect
 - [x] React client with an original 80s mat design
 - [x] CI with a coverage gate, and deployment to AWS
+- [x] Accounts (Google sign-in), a persistent chip wallet, and PostgreSQL via EF Core
+- [x] Optional bot opponent
 - [ ] Hearts and Poker phases
-- [ ] Optional bot opponent and `docker compose` for one-command local startup
-- [ ] Persistence for match history and accounts
+- [ ] Persistence for match history and leaderboards
 
 ## License
 

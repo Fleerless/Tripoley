@@ -175,7 +175,7 @@ public class InMemoryRoomRegistryTests
     }
 
     [Fact]
-    public void RemoveIdle_DropsRoomsAbandonedBeforeTheCutoff()
+    public void FindIdle_ReturnsRoomsAbandonedBeforeTheCutoff()
     {
         var time = new FakeTimeProvider();
         var registry = new InMemoryRoomRegistry(time);
@@ -184,14 +184,13 @@ public class InMemoryRoomRegistryTests
         room.MarkDisconnected("user-1");
 
         time.Advance(TimeSpan.FromMinutes(31));
-        int removed = registry.RemoveIdle(time.GetUtcNow() - TimeSpan.FromMinutes(30));
+        var idle = registry.FindIdle(time.GetUtcNow() - TimeSpan.FromMinutes(30));
 
-        Assert.Equal(1, removed);
-        Assert.Null(registry.Find(room.Code));
+        Assert.Equal(new[] { room }, idle);
     }
 
     [Fact]
-    public void RemoveIdle_KeepsRoomsThatAreStillOccupiedOrRecentlyIdle()
+    public void FindIdle_OmitsRoomsThatAreStillOccupiedOrRecentlyIdle()
     {
         var time = new FakeTimeProvider();
         var registry = new InMemoryRoomRegistry(time);
@@ -204,9 +203,9 @@ public class InMemoryRoomRegistryTests
         recentlyIdle.MarkDisconnected("user-2");
 
         time.Advance(TimeSpan.FromMinutes(5));
-        int removed = registry.RemoveIdle(time.GetUtcNow() - TimeSpan.FromMinutes(30));
+        var idle = registry.FindIdle(time.GetUtcNow() - TimeSpan.FromMinutes(30));
 
-        Assert.Equal(0, removed);
+        Assert.Empty(idle);
         Assert.Same(occupied, registry.Find(occupied.Code));
         Assert.Same(recentlyIdle, registry.Find(recentlyIdle.Code));
     }

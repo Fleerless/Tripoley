@@ -16,7 +16,7 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   color: #e9e2d2;
   font-family: "Orbitron", system-ui, sans-serif;
   background:
@@ -69,7 +69,7 @@ body::after {
 #root {
   position: relative;
   z-index: 1;
-  min-height: 100vh;
+  min-height: 100svh;
 }
 .app {
   position: relative;
@@ -230,6 +230,42 @@ input {
   color: #9fb0c8;
 }
 
+.welcome {
+  text-align: center;
+}
+.welcome .divider {
+  margin: 2px 0;
+}
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.whoami {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.whoami strong {
+  color: var(--cream);
+}
+.link-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 2px 4px;
+  margin: 0;
+  color: #9fb0c8;
+  text-decoration: underline;
+  font-size: 12px;
+}
+.link-btn:hover {
+  color: var(--brass-lt);
+  box-shadow: none;
+}
+
 .room-list {
   display: flex;
   flex-direction: column;
@@ -364,7 +400,7 @@ input {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 3vh;
+  bottom: 3svh;
   z-index: 6;
   display: flex;
   justify-content: center;
@@ -431,8 +467,9 @@ input {
 .seat.active .nameplate {
   border-color: var(--amber);
   box-shadow:
-    0 0 22px rgba(255, 177, 92, 0.75),
+    0 0 10px rgba(255, 177, 92, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: turn-glow 1.4s ease-in-out infinite;
 }
 .seat-name {
   font-size: 13px;
@@ -548,11 +585,78 @@ input {
   cursor: pointer;
   border-color: var(--amber);
   box-shadow:
-    0 0 18px rgba(255, 177, 92, 0.9),
+    0 0 10px rgba(255, 177, 92, 0.5),
     0 3px 8px rgba(0, 0, 0, 0.55);
+  animation: turn-glow 1.4s ease-in-out infinite;
 }
 .card-playable:hover {
-  box-shadow: 0 0 28px var(--amber);
+  filter: drop-shadow(0 0 16px var(--amber));
+  animation: none;
+}
+
+@keyframes turn-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px rgba(255, 177, 92, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgba(255, 177, 92, 0.95));
+  }
+}
+
+.turn-banner {
+  align-self: center;
+  z-index: 6;
+  padding: 7px 20px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #3a2c16, #241a0d);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  box-shadow: 0 0 22px rgba(255, 177, 92, 0.6);
+  animation:
+    turn-banner-in 0.25s ease-out,
+    turn-banner-pulse 1.4s ease-in-out infinite;
+}
+.mat .turn-banner {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  /* Sit fully below the mat (and the face-up hand, which reaches the mat's
+     bottom edge) by shifting down the banner's own height plus a small gap. */
+  transform: translate(-50%, calc(100% + 8px));
+}
+.table-mobile .turn-banner {
+  margin-bottom: 4px;
+}
+@keyframes turn-banner-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes turn-banner-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(255, 177, 92, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(255, 177, 92, 0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-playable,
+  .seat.active .nameplate,
+  .seat-chip.active,
+  .turn-banner {
+    animation: none;
+  }
 }
 .card-index {
   position: absolute;
@@ -580,7 +684,7 @@ input {
   .app {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    min-height: 100svh;
     padding: 12px 10px;
   }
 
@@ -591,7 +695,7 @@ input {
 
   .screen {
     max-width: none;
-    padding-top: 72px;
+    padding-top: 40px;
   }
   .btn-primary,
   .btn-start,
@@ -604,6 +708,14 @@ input {
   }
   .lobby-actions {
     flex-direction: column;
+  }
+
+  /* Bound the in-game screen to the visible viewport so it never scrolls or
+     gets clipped by the URL bar; the flexible center (.mobile-center) absorbs
+     the slack. svh = the viewport height with the browser chrome shown. */
+  .app:has(.table-mobile) {
+    height: 100svh;
+    overflow: hidden;
   }
 
   .table-mobile {
@@ -637,8 +749,9 @@ input {
   .seat-chip.active {
     border-color: var(--amber);
     box-shadow:
-      0 0 18px rgba(255, 177, 92, 0.7),
+      0 0 10px rgba(255, 177, 92, 0.5),
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    animation: turn-glow 1.4s ease-in-out infinite;
   }
   .seat-chip-name {
     font-size: 12px;
@@ -710,6 +823,44 @@ input {
     bottom: auto;
     background: none;
     padding: 6px 10px 10px;
+  }
+
+  /* Poker showdown with many players: shrink each hand to a short row of mini
+     cards and cap the panel height (scroll inside it) so no result, including
+     the winner, runs off the bounded game screen. */
+  .poker-panel {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .poker-showdown-row {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding: 2px 6px;
+  }
+  .poker-showdown-name,
+  .poker-showdown-category {
+    min-width: 0;
+  }
+  .poker-showdown-category {
+    font-size: 0.7rem;
+  }
+  .poker-showdown .card {
+    width: 24px;
+    height: 34px;
+    border-radius: 4px;
+  }
+  .poker-showdown .card-rank {
+    font-size: 8px;
+  }
+  .poker-showdown .card-suit {
+    font-size: 7px;
+  }
+  .poker-showdown .card-pip {
+    font-size: 14px;
+  }
+  .poker-showdown .card-index {
+    top: 2px;
+    left: 2px;
   }
 }
 

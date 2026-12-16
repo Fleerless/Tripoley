@@ -2,6 +2,7 @@
   <Project Path="Tripoley.Api.Tests/Tripoley.Api.Tests.csproj" />
   <Project Path="Tripoley.Api/Tripoley.Api.csproj" />
   <Project Path="Tripoley.ContractGen/Tripoley.ContractGen.csproj" />
+  <Project Path="Tripoley.Data/Tripoley.Data.csproj" />
   <Project Path="Tripoley.Engine.Tests/Tripoley.Engine.Tests.csproj" />
   <Project Path="Tripoley.Engine/Tripoley.Engine.csproj" />
 </Solution>

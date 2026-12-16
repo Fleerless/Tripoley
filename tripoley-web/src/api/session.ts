@@ -2,34 +2,95 @@ export const HUB_URL =
   (import.meta.env.VITE_HUB_URL as string | undefined) ??
   "http://localhost:5106/hubs/gamehub";
 
-const AUTH_URL = HUB_URL.replace(/\/hubs\/.*$/, "") + "/auth/session";
+const API_BASE = HUB_URL.replace(/\/hubs\/.*$/, "");
 const TOKEN_KEY = "tripoley.session.token";
 
-export async function getToken(): Promise<string> {
-  const stored = localStorage.getItem(TOKEN_KEY);
-  if (stored && !isExpired(stored)) return stored;
+export interface Identity {
+  displayName: string;
+  isGuest: boolean;
+}
 
-  const token = await mint();
-  localStorage.setItem(TOKEN_KEY, token);
+export interface GoogleSignInResult {
+  needsUsername: boolean;
+  token: string | null;
+}
+
+export function currentToken(): string | null {
+  const stored = localStorage.getItem(TOKEN_KEY);
+  return stored && !isExpired(stored) ? stored : null;
+}
+
+export function getToken(): string {
+  const token = currentToken();
+  if (!token) throw new Error("Not signed in.");
   return token;
 }
 
-async function mint(): Promise<string> {
-  const res = await fetch(AUTH_URL, { method: "POST" });
-  if (!res.ok) throw new Error(`Session mint failed: ${res.status}`);
-  const { token } = (await res.json()) as { token: string };
-  return token;
+export function signOut(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export function identityFromToken(): Identity | null {
+  const token = currentToken();
+  if (!token) return null;
+  const claims = readClaims(token);
+  if (!claims) return null;
+  return {
+    displayName: (claims.display_name as string | undefined) ?? "Player",
+    isGuest: claims.account_type !== "account",
+  };
+}
+
+export async function signInAsGuest(displayName: string): Promise<void> {
+  const { token } = await postJson<{ token: string }>("/auth/guest", { displayName });
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export async function googleSignIn(idToken: string): Promise<GoogleSignInResult> {
+  const result = await postJson<GoogleSignInResult>("/auth/google", { idToken });
+  if (!result.needsUsername && result.token) localStorage.setItem(TOKEN_KEY, result.token);
+  return result;
+}
+
+export async function googleCompleteUsername(idToken: string, username: string): Promise<void> {
+  const { token } = await postJson<{ token: string }>("/auth/google/complete", { idToken, username });
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await errorFor(res);
+  return (await res.json()) as T;
+}
+
+async function errorFor(res: Response): Promise<Error> {
+  if (res.status === 401) return new Error("Google could not verify that sign-in.");
+  if (res.status === 409) return new Error("That username is taken.");
+  try {
+    const body = (await res.json()) as { error?: string };
+    if (body.error) return new Error(body.error);
+  } catch {
+    // fall through to a generic message
+  }
+  return new Error(`Request failed (${res.status}).`);
+}
+
+function readClaims(token: string): Record<string, unknown> | null {
+  try {
+    const [, payload] = token.split(".");
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 
 function isExpired(token: string): boolean {
-  try {
-    const [, payload] = token.split(".");
-    const claims = JSON.parse(
-      atob(payload.replace(/-/g, "+").replace(/_/g, "/")),
-    ) as { exp?: number };
-    if (!claims.exp) return true;
-    return Date.now() >= claims.exp * 1000 - 30_000;
-  } catch {
-    return true;
-  }
+  const claims = readClaims(token);
+  const exp = claims?.exp as number | undefined;
+  if (!exp) return true;
+  return Date.now() >= exp * 1000 - 30_000;
 }

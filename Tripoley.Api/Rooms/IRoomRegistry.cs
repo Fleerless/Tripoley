@@ -9,5 +9,5 @@ public interface IRoomRegistry
     IReadOnlyList<Room> OpenRooms();
     IReadOnlyList<Room> InProgressRooms();
     void Remove(string code);
-    int RemoveIdle(DateTimeOffset cutoff);
+    IReadOnlyList<Room> FindIdle(DateTimeOffset cutoff);
 }

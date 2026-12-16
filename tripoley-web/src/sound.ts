@@ -27,3 +27,44 @@ export function useShuffleSound(phase: GamePhase | undefined, muted: boolean): v
     void audio.play()?.catch(() => {});
   }, [phase, muted]);
 }
+
+let audioContext: AudioContext | null = null;
+
+function turnChimeContext(): AudioContext | null {
+  const Ctx =
+    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  audioContext ??= new Ctx();
+  return audioContext;
+}
+
+export function playTurnChime(): void {
+  const ctx = turnChimeContext();
+  if (!ctx) return;
+  if (ctx.state === "suspended") void ctx.resume();
+
+  const notes = [660, 880];
+  for (const [i, freq] of notes.entries()) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = ctx.currentTime + i * 0.12;
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.2);
+  }
+}
+
+export function useTurnSound(isMyTurn: boolean, muted: boolean): void {
+  const previous = useRef(false);
+  useEffect(() => {
+    const became = isMyTurn && !previous.current;
+    previous.current = isMyTurn;
+    if (!became || muted) return;
+    playTurnChime();
+  }, [isMyTurn, muted]);
+}

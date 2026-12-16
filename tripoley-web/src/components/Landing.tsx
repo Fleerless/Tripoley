@@ -1,62 +1,49 @@
 import { useState } from "react";
+import type { Identity } from "../api/session";
 import type { Game } from "../useGame";
 import { ConnectionStatus } from "./ConnectionStatus";
 
-const outlineIfError = (hasError: boolean) =>
-  hasError ? ({ outline: "2px solid crimson" } as const) : undefined;
-
-export function Landing({ game }: { game: Game }) {
-  const [name, setName] = useState("");
+export function Landing({
+  game,
+  identity,
+  onSignOut,
+}: {
+  game: Game;
+  identity: Identity;
+  onSignOut: () => void;
+}) {
   const [code, setCode] = useState("");
-  const [fieldError, setFieldError] = useState<"name" | "code" | null>(null);
+  const [codeError, setCodeError] = useState(false);
 
-  const hasName = () => {
-    if (name.trim().length === 0) {
-      setFieldError("name");
-      return false;
-    }
-    return true;
-  };
+  const name = identity.displayName;
 
-  const createRoom = () => {
-    if (!hasName()) return;
-    setFieldError(null);
-    game.createRoom(name);
-  };
+  const createRoom = () => game.createRoom();
 
   const joinByCode = () => {
-    if (!hasName()) return;
     if (code.trim().length === 0) {
-      setFieldError("code");
+      setCodeError(true);
       return;
     }
-    setFieldError(null);
-    game.joinRoom(code, name);
+    setCodeError(false);
+    game.joinRoom(code);
   };
 
-  const joinListedRoom = (roomCode: string) => {
-    if (!hasName()) return;
-    setFieldError(null);
-    game.joinRoom(roomCode, name);
-  };
+  const joinListedRoom = (roomCode: string) => game.joinRoom(roomCode);
 
   return (
     <div className="screen">
       <ConnectionStatus connected={game.connected} error={game.error} />
 
       <div className="panel">
-        <label className="field">
-          <span className="field-label">your name</span>
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (fieldError === "name") setFieldError(null);
-            }}
-            style={outlineIfError(fieldError === "name")}
-          />
-          {fieldError === "name" && <span className="field-error">enter a name first</span>}
-        </label>
+        <div className="whoami">
+          <span className="field-label">
+            playing as <strong>{name}</strong>
+            {identity.isGuest && " (guest)"}
+          </span>
+          <button className="link-btn" onClick={onSignOut}>
+            sign out
+          </button>
+        </div>
 
         <button className="btn-primary" onClick={createRoom}>
           create room
@@ -71,13 +58,13 @@ export function Landing({ game }: { game: Game }) {
               value={code}
               onChange={(e) => {
                 setCode(e.target.value);
-                if (fieldError === "code") setFieldError(null);
+                if (codeError) setCodeError(false);
               }}
-              style={outlineIfError(fieldError === "code")}
+              style={codeError ? { outline: "2px solid crimson" } : undefined}
             />
             <button onClick={joinByCode}>join</button>
           </div>
-          {fieldError === "code" && <span className="field-error">enter a room code</span>}
+          {codeError && <span className="field-error">enter a room code</span>}
         </div>
       </div>
 

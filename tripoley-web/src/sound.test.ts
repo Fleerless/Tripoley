@@ -41,6 +41,72 @@ describe("useShuffleSound", () => {
   });
 });
 
+describe("useTurnSound", () => {
+  let createOscillator: ReturnType<typeof vi.fn>;
+  let useTurnSound: (isMyTurn: boolean, muted: boolean) => void;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    createOscillator = vi.fn(() => ({
+      type: "",
+      frequency: { value: 0 },
+      connect: vi.fn((node: unknown) => node),
+      start: vi.fn(),
+      stop: vi.fn(),
+    }));
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        currentTime = 0;
+        destination = {};
+        createOscillator = createOscillator;
+        createGain = () => ({
+          gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+          connect: vi.fn(),
+        });
+        resume = vi.fn();
+      },
+    );
+    ({ useTurnSound } = await import("./sound"));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("chimes once on the rising edge of the player's turn, not again while it holds", () => {
+    const { rerender } = renderHook(({ t }) => useTurnSound(t, false), {
+      initialProps: { t: false },
+    });
+    expect(createOscillator).not.toHaveBeenCalled();
+
+    rerender({ t: true });
+    const afterTurn = createOscillator.mock.calls.length;
+    expect(afterTurn).toBeGreaterThan(0);
+
+    rerender({ t: true });
+    expect(createOscillator.mock.calls.length).toBe(afterTurn);
+  });
+
+  it("stays silent when muted", () => {
+    const { rerender } = renderHook(({ t }) => useTurnSound(t, true), {
+      initialProps: { t: false },
+    });
+    rerender({ t: true });
+    expect(createOscillator).not.toHaveBeenCalled();
+  });
+
+  it("chimes again when the turn comes back around", () => {
+    const { rerender } = renderHook(({ t }) => useTurnSound(t, false), {
+      initialProps: { t: true },
+    });
+    const first = createOscillator.mock.calls.length;
+
+    rerender({ t: false });
+    rerender({ t: true });
+    expect(createOscillator.mock.calls.length).toBeGreaterThan(first);
+  });
+});
+
 describe("useMuted", () => {
   beforeEach(() => localStorage.clear());
 

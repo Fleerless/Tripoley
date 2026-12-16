@@ -12,6 +12,7 @@ public sealed class TestWebAppFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment("Testing");
         builder.UseSetting($"{JwtOptions.SectionName}:SigningKey", TestTokens.SigningKey);
         builder.ConfigureTestServices(services =>
         {
