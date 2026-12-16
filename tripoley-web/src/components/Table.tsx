@@ -72,13 +72,13 @@ export function Table({ game }: { game: Game }) {
             </AnimatePresence>
           </div>
 
+          <TurnBanner show={isMyTurn} />
           {self && (
             <div className="self-row">
               <SeatChip seat={self} isTurn={self.seatIndex === gs?.currentTurnSeatIndex} isSelf />
             </div>
           )}
 
-          <TurnBanner show={isMyTurn} />
           <HandDock
             hand={game.hand?.hand ?? []}
             legalPlays={game.hand?.legalPlays ?? []}
