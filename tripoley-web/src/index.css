@@ -623,9 +623,11 @@ input {
 }
 .mat .turn-banner {
   position: absolute;
-  top: 16px;
+  bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
+  /* Sit fully below the mat (and the face-up hand, which reaches the mat's
+     bottom edge) by shifting down the banner's own height plus a small gap. */
+  transform: translate(-50%, calc(100% + 8px));
 }
 .table-mobile .turn-banner {
   margin-bottom: 4px;
