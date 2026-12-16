@@ -124,10 +124,10 @@ describe("useGame", () => {
 
     let returned: RoomView | undefined;
     await act(async () => {
-      returned = await result.current.createRoom("Jeff");
+      returned = await result.current.createRoom();
     });
 
-    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.CreateRoom, "Jeff");
+    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.CreateRoom);
     expect(returned).toEqual(room);
     expect(result.current.room).toEqual(room);
   });
@@ -138,7 +138,7 @@ describe("useGame", () => {
 
     let returned: RoomView | undefined;
     await act(async () => {
-      returned = await result.current.createRoom("Jeff");
+      returned = await result.current.createRoom();
     });
 
     expect(returned).toBeUndefined();
@@ -150,7 +150,7 @@ describe("useGame", () => {
     const card: CardDto = { suit: "Clubs", rank: "Three" };
 
     await act(async () => {
-      await result.current.joinRoom("ABCD", "Jeff");
+      await result.current.joinRoom("ABCD");
     });
     await act(async () => {
       await result.current.setReady(true);
@@ -162,7 +162,7 @@ describe("useGame", () => {
       await result.current.playCard(card);
     });
 
-    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.JoinRoom, "ABCD", "Jeff");
+    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.JoinRoom, "ABCD");
     expect(connection.invoke).toHaveBeenCalledWith(HubMethods.SetReady, true);
     expect(connection.invoke).toHaveBeenCalledWith(HubMethods.StartGame);
     expect(connection.invoke).toHaveBeenCalledWith(HubMethods.PlayCard, card);

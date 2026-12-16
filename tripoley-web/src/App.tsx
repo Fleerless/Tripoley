@@ -1,9 +1,27 @@
+import type { Identity } from "./api/session";
 import { useGame } from "./useGame";
+import { useSession } from "./useSession";
+import { Welcome } from "./components/Welcome";
 import { Landing } from "./components/Landing";
 import { Lobby } from "./components/Lobby";
 import { Table } from "./components/Table";
 
 export default function App() {
+  const { identity, refresh, signOut } = useSession();
+
+  if (!identity) {
+    return (
+      <div className="app">
+        <div className="sign">Tripoley</div>
+        <Welcome onSignedIn={refresh} />
+      </div>
+    );
+  }
+
+  return <GameShell identity={identity} onSignOut={signOut} />;
+}
+
+function GameShell({ identity, onSignOut }: { identity: Identity; onSignOut: () => void }) {
   const game = useGame();
   const next = game.gameState?.nextCard ?? null;
 
@@ -16,7 +34,7 @@ export default function App() {
     return (
       <div className="app">
         <div className="sign">Tripoley</div>
-        <Landing game={game} />
+        <Landing game={game} identity={identity} onSignOut={onSignOut} />
       </div>
     );
   }

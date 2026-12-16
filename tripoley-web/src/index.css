@@ -230,6 +230,42 @@ input {
   color: #9fb0c8;
 }
 
+.welcome {
+  text-align: center;
+}
+.welcome .divider {
+  margin: 2px 0;
+}
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.whoami {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.whoami strong {
+  color: var(--cream);
+}
+.link-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 2px 4px;
+  margin: 0;
+  color: #9fb0c8;
+  text-decoration: underline;
+  font-size: 12px;
+}
+.link-btn:hover {
+  color: var(--brass-lt);
+  box-shadow: none;
+}
+
 .room-list {
   display: flex;
   flex-direction: column;
