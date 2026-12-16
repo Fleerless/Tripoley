@@ -57,16 +57,9 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
         if (_rooms.TryRemove(code, out var room))
             ForgetUsers(room);
     }
-    public int RemoveIdle(DateTimeOffset cutoff)
+    public IReadOnlyList<Room> FindIdle(DateTimeOffset cutoff)
     {
-        int removed = 0;
-        foreach (var entry in _rooms)
-            if (entry.Value.IsAbandonedSince(cutoff) && _rooms.TryRemove(entry.Key, out var room))
-            {
-                ForgetUsers(room);
-                removed++;
-            }
-        return removed;
+        return _rooms.Values.Where(room => room.IsAbandonedSince(cutoff)).ToList();
     }
     private void ForgetUsers(Room room)
     {

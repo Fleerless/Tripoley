@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -16,11 +17,12 @@ public class SessionTokenIssuerTests
         new(Key, Options.Create(new JwtOptions { SigningKey = TestTokens.SigningKey, SessionHours = sessionHours }), time);
 
     [Fact]
-    public async Task Issue_ProducesATokenValidAgainstTheConfiguredKeyCarryingAGuidIdentity()
+    public async Task Issue_ProducesAValidTokenCarryingTheSubjectAndClaims()
     {
         var issuer = CreateIssuer(new FakeTimeProvider());
+        var subjectId = Guid.NewGuid().ToString();
 
-        string token = issuer.Issue();
+        string token = issuer.Issue(subjectId, "Ada", isGuest: false);
 
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters
         {
@@ -32,7 +34,9 @@ public class SessionTokenIssuerTests
         });
 
         Assert.True(result.IsValid);
-        Assert.Contains(result.ClaimsIdentity.Claims, claim => Guid.TryParse(claim.Value, out _));
+        Assert.Equal(subjectId, result.ClaimsIdentity.FindFirst(ClaimTypes.NameIdentifier)?.Value);
+        Assert.Equal("Ada", result.ClaimsIdentity.FindFirst(SessionClaims.DisplayName)?.Value);
+        Assert.Equal(SessionClaims.Account, result.ClaimsIdentity.FindFirst(SessionClaims.AccountType)?.Value);
     }
 
     [Fact]
@@ -41,17 +45,20 @@ public class SessionTokenIssuerTests
         var time = new FakeTimeProvider();
         var issuer = CreateIssuer(time, sessionHours: 3);
 
-        string token = issuer.Issue();
+        string token = issuer.Issue(Guid.NewGuid().ToString(), "Guest", isGuest: true);
 
         var expiry = new JsonWebTokenHandler().ReadJsonWebToken(token).ValidTo;
         Assert.Equal(time.GetUtcNow().UtcDateTime.AddHours(3), expiry, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
-    public void Issue_MintsAFreshIdentityEachCall()
+    public void Issue_MarksGuestTokensWithTheGuestAccountType()
     {
         var issuer = CreateIssuer(new FakeTimeProvider());
 
-        Assert.NotEqual(issuer.Issue(), issuer.Issue());
+        string token = issuer.Issue(Guid.NewGuid().ToString(), "Guest", isGuest: true);
+
+        var accountType = new JsonWebTokenHandler().ReadJsonWebToken(token).GetClaim(SessionClaims.AccountType).Value;
+        Assert.Equal(SessionClaims.Guest, accountType);
     }
 }

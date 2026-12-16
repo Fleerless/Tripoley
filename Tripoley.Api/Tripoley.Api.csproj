@@ -2,10 +2,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tripoley.Engine\Tripoley.Engine.csproj" />
+    <ProjectReference Include="..\Tripoley.Data\Tripoley.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.0" />
+    <!-- Pin the patched version over the vulnerable 10.0.2 pulled in transitively. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

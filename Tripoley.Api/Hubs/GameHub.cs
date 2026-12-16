@@ -2,16 +2,28 @@ namespace Tripoley.Api.Hubs;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Tripoley.Api.Auth;
 using Tripoley.Api.Rooms;
 using Tripoley.Api.Contracts;
+using Tripoley.Data;
 using Tripoley.Engine;
 
 [Authorize]
-public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger) : Hub
+public sealed class GameHub(
+    IRoomRegistry roomRegistry,
+    IAccountRepository accounts,
+    WalletSettlementService settlement,
+    ILogger<GameHub> logger) : Hub
 {
     private const string LobbyGroup = "__lobby__";
 
     private string UserId => Context.UserIdentifier ?? throw new HubException("Not authenticated.");
+
+    private Guid? AccountId =>
+        Context.User?.FindFirst(SessionClaims.AccountType)?.Value == SessionClaims.Account
+        && Guid.TryParse(UserId, out var id)
+            ? id
+            : null;
 
     public override async Task OnConnectedAsync()
     {
@@ -41,13 +53,12 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         await base.OnConnectedAsync();
     }
 
-    public async Task<RoomView> CreateRoom(string playerName)
+    public async Task<RoomView> CreateRoom()
     {
-        var name = RequireName(playerName);
         RequireNotAlreadyInARoom();
 
         var room = roomRegistry.Create();
-        room.AddMember(UserId, name);
+        room.AddMember(UserId, DisplayName, AccountId);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, LobbyGroup);
         logger.LogInformation("User {UserId} created room {RoomCode}.", UserId, room.Code);
@@ -55,16 +66,15 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         return RoomView.FromRoom(room);
     }
 
-    public async Task<RoomView> JoinRoom(string roomCode, string playerName)
+    public async Task<RoomView> JoinRoom(string roomCode)
     {
-        var name = RequireName(playerName);
         var code = RequireCode(roomCode);
         RequireNotAlreadyInARoom();
 
         var room = roomRegistry.Find(code)
             ?? throw new HubException("No room with that code.");
 
-        if (room.AddMember(UserId, name) is null)
+        if (room.AddMember(UserId, DisplayName, AccountId) is null)
             throw new HubException("Could not join: the room is full or the game has already started.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
@@ -85,12 +95,48 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
     public async Task StartGame()
     {
         var room = GetRoomOrThrow();
-        if (!room.StartGame())
+        if (!room.TryBeginStart())
             throw new HubException("Can't start: need at least two players, all marked ready.");
+
+        await BuyInAndStart(room);
 
         await BroadcastLobby(room);
         await BroadcastGameState(room);
         await BroadcastOpenRooms();
+    }
+
+    private async Task BuyInAndStart(Room room)
+    {
+        var buyIns = room.WalletAccountIds();
+        if (buyIns.Count == 0)
+        {
+            if (!room.StartGame())
+            {
+                room.AbortStart();
+                throw new HubException("Can't start: need at least two players, all marked ready.");
+            }
+            return;
+        }
+
+        switch (await accounts.TryBuyInAsync(buyIns, Game.StartingChips))
+        {
+            case BuyInResult.UnknownAccount:
+                room.AbortStart();
+                throw new HubException("Please sign in again.");
+            case BuyInResult.InsufficientFunds:
+                room.AbortStart();
+                throw new HubException("You don't have enough chips to join this game.");
+        }
+
+        // StartGame mutates in-memory state (it deals), so it runs after the
+        // buy-in has committed; if it fails, refund every debited account.
+        if (!room.StartGame())
+        {
+            foreach (var accountId in buyIns)
+                await accounts.CreditAsync(accountId, Game.StartingChips);
+            room.AbortStart();
+            throw new HubException("Can't start: need at least two players, all marked ready.");
+        }
     }
 
     public async Task AddBot()
@@ -130,7 +176,10 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         await BroadcastGameState(room);
 
         if (room.AdvanceToNextDeal())
+        {
+            await settlement.SettleAsync(room);
             await BroadcastGameProgress(room);
+        }
     }
 
     public async Task SelectPokerCards(IReadOnlyList<CardDto> cards)
@@ -166,6 +215,9 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
             ?? throw new HubException("You are not in a room.");
         logger.LogInformation("User {UserId} left room {RoomCode}.", UserId, room.Code);
 
+        await settlement.CreditLeaverRefundAsync(room);
+        await settlement.SettleAsync(room);
+
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
         await Groups.AddToGroupAsync(Context.ConnectionId, LobbyGroup);
         await Clients.Caller.SendAsync(ClientEvents.OpenRoomsUpdated, BuildOpenRooms());
@@ -200,12 +252,8 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
         await base.OnDisconnectedAsync(exception);
     }
 
-    private static string RequireName(string playerName)
-    {
-        var name = (playerName ?? string.Empty).Trim();
-        if (name.Length == 0) throw new HubException("Please enter a name.");
-        return name;
-    }
+    private string DisplayName =>
+        Context.User?.FindFirst(SessionClaims.DisplayName)?.Value is { Length: > 0 } name ? name : "Player";
 
     private static string RequireCode(string roomCode)
     {
@@ -216,6 +264,9 @@ public sealed class GameHub(IRoomRegistry roomRegistry, ILogger<GameHub> logger)
 
     private void RequireNotAlreadyInARoom()
     {
+        // UserId is the account id, so two tabs of one account share a seat and
+        // can race this check against the join below. Accepted at the expected
+        // near-zero concurrency rather than taking a lock across the registry.
         if (roomRegistry.FindByUserId(UserId) is not null)
             throw new HubException("You are already in a room.");
     }

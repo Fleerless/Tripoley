@@ -24,7 +24,7 @@ public class BotDriverTests
         Assert.True(room.StartGame());
 
         var hub = Substitute.For<IHubContext<GameHub>>();
-        BotDriver driver = new(registry, hub, time, new Random(1));
+        BotDriver driver = new(registry, hub, TestServices.Settlement(), time, new Random(1));
 
         int safety = 0;
         while (room.State == RoomState.InProgress && safety++ < 10000)

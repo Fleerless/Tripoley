@@ -1,0 +1,33 @@
+services:
+  api:
+    build:
+      context: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Reach Postgres by its compose service name, not localhost.
+      ConnectionStrings__Tripoley: "Host=db;Port=5432;Database=tripoley;Username=tripoley;Password=tripoley"
+    ports:
+      - "5106:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tripoley
+      POSTGRES_PASSWORD: tripoley
+      POSTGRES_DB: tripoley
+    ports:
+      - "5432:5432"
+    volumes:
+      - tripoley-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tripoley"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  tripoley-db-data:

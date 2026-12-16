@@ -9,6 +9,13 @@ vi.mock("./useGame", () => ({ useGame: () => hoisted.game }));
 
 import App from "./App";
 
+function seedSession() {
+  const b64 = (o: object) =>
+    btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const claims = { exp: Math.floor(Date.now() / 1000) + 3600, display_name: "Jeff", account_type: "account" };
+  localStorage.setItem("tripoley.session.token", `${b64({ alg: "HS256", typ: "JWT" })}.${b64(claims)}.sig`);
+}
+
 function makeGame(): Game {
   const seats: PlayerSeatView[] = [
     { seatIndex: 0, name: "Alice", chipCount: 9, cardsRemaining: 3, presence: "Active" },
@@ -44,6 +51,7 @@ function makeGame(): Game {
 }
 
 beforeEach(() => {
+  seedSession();
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
@@ -56,7 +64,10 @@ beforeEach(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
 
 describe("App leave control", () => {
   it("asks the server to leave after the player confirms", async () => {

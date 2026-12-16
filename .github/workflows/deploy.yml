@@ -117,6 +117,16 @@ jobs:
           fi
           echo "Promoted and verified: EB on $VERSION, API serving $VERSION."
 
+          # Gate 3: readiness, including the database. Guest play survives a DB
+          # outage at runtime (the app degrades instead of crashing), so /version
+          # alone cannot prove the database is reachable. Fail here rather than
+          # shipping a wallet-broken app to a misconfigured or unreachable DB.
+          if ! curl -fsS -m 10 "$API_ORIGIN/health/ready" >/dev/null 2>&1; then
+            echo "::error::API at $API_ORIGIN/health/ready is unhealthy (database unreachable?). Aborting before the web deploy."
+            exit 1
+          fi
+          echo "Readiness check passed: database reachable."
+
       # ---- Web client (still built per env: VITE_HUB_URL is compiled in) ----
       - name: Setup Node
         uses: actions/setup-node@v4

@@ -7,11 +7,13 @@ WORKDIR /src
 # Restore against only the csproj files first so this layer is cached
 # until a project file actually changes.
 COPY Tripoley.Engine/Tripoley.Engine.csproj Tripoley.Engine/
+COPY Tripoley.Data/Tripoley.Data.csproj Tripoley.Data/
 COPY Tripoley.Api/Tripoley.Api.csproj Tripoley.Api/
 RUN dotnet restore Tripoley.Api/Tripoley.Api.csproj
 
 # Copy the sources the API needs and publish a framework-dependent build.
 COPY Tripoley.Engine/ Tripoley.Engine/
+COPY Tripoley.Data/ Tripoley.Data/
 COPY Tripoley.Api/ Tripoley.Api/
 RUN dotnet publish Tripoley.Api/Tripoley.Api.csproj -c Release -o /app --no-restore
 

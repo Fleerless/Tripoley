@@ -19,8 +19,8 @@ export interface Game {
   hand: SelfView | null;
   openRooms: OpenRoomView[];
   error: string | null;
-  createRoom: (playerName: string) => Promise<RoomView | undefined>;
-  joinRoom: (code: string, playerName: string) => Promise<RoomView | undefined>;
+  createRoom: () => Promise<RoomView | undefined>;
+  joinRoom: (code: string) => Promise<RoomView | undefined>;
   setReady: (isReady: boolean) => Promise<void>;
   startGame: () => Promise<void>;
   playCard: (card: CardDto) => Promise<void>;
@@ -116,9 +116,9 @@ export function useGame(): Game {
   );
 
   const createRoom = useCallback(
-    (playerName: string) =>
+    () =>
       call(async (c) => {
-        const r = await c.invoke<RoomView>(HubMethods.CreateRoom, playerName);
+        const r = await c.invoke<RoomView>(HubMethods.CreateRoom);
         setRoom(r);
         return r;
       }),
@@ -126,9 +126,9 @@ export function useGame(): Game {
   );
 
   const joinRoom = useCallback(
-    (code: string, playerName: string) =>
+    (code: string) =>
       call(async (c) => {
-        const r = await c.invoke<RoomView>(HubMethods.JoinRoom, code, playerName);
+        const r = await c.invoke<RoomView>(HubMethods.JoinRoom, code);
         setRoom(r);
         return r;
       }),

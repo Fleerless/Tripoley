@@ -35,11 +35,11 @@ public sealed class GameHubIntegrationTests : IDisposable
     [Fact]
     public async Task TwoPlayers_StartAndPlayOverSignalR_EachKeepsAPrivateHand()
     {
-        await using TestClient alice = await ConnectAsync();
-        await using TestClient bob = await ConnectAsync();
+        await using TestClient alice = await ConnectAsync(name: "Alice");
+        await using TestClient bob = await ConnectAsync(name: "Bob");
 
-        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom", "Alice");
-        await bob.Connection.InvokeAsync<RoomView>("JoinRoom", room.Code, "Bob");
+        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom");
+        await bob.Connection.InvokeAsync<RoomView>("JoinRoom", room.Code);
         await alice.Connection.InvokeAsync("SetReady", true);
         await bob.Connection.InvokeAsync("SetReady", true);
         await alice.Connection.InvokeAsync("StartGame");
@@ -92,11 +92,11 @@ public sealed class GameHubIntegrationTests : IDisposable
     public async Task AfterADrop_ReconnectingWithTheSameIdentity_ReclaimsTheSeatAndPrivateHand()
     {
         string aliceId = Guid.NewGuid().ToString();
-        await using TestClient bob = await ConnectAsync();
-        TestClient alice = await ConnectAsync(aliceId);
+        await using TestClient bob = await ConnectAsync(name: "Bob");
+        TestClient alice = await ConnectAsync(aliceId, "Alice");
 
-        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom", "Alice");
-        await bob.Connection.InvokeAsync("JoinRoom", room.Code, "Bob");
+        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom");
+        await bob.Connection.InvokeAsync("JoinRoom", room.Code);
         await alice.Connection.InvokeAsync("SetReady", true);
         await bob.Connection.InvokeAsync("SetReady", true);
         await alice.Connection.InvokeAsync("StartGame");
@@ -117,11 +117,11 @@ public sealed class GameHubIntegrationTests : IDisposable
     public async Task InTheLobby_WhenAMemberDropsAndReconnects_PeersSeeThemOfflineThenBackOnline()
     {
         string bobId = Guid.NewGuid().ToString();
-        await using TestClient alice = await ConnectAsync();
-        TestClient bob = await ConnectAsync(bobId);
+        await using TestClient alice = await ConnectAsync(name: "Alice");
+        TestClient bob = await ConnectAsync(bobId, "Bob");
 
-        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom", "Alice");
-        await bob.Connection.InvokeAsync<RoomView>("JoinRoom", room.Code, "Bob");
+        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom");
+        await bob.Connection.InvokeAsync<RoomView>("JoinRoom", room.Code);
         await WaitUntil(() => alice.LatestLobby?.Members.Any(member => member.Name == "Bob") == true);
 
         await bob.Connection.DisposeAsync();
@@ -139,14 +139,14 @@ public sealed class GameHubIntegrationTests : IDisposable
         Assert.Empty(watcher.LatestOpenRooms!);
 
         await using TestClient host = await ConnectAsync();
-        RoomView room = await host.Connection.InvokeAsync<RoomView>("CreateRoom", "Host");
+        RoomView room = await host.Connection.InvokeAsync<RoomView>("CreateRoom");
 
         await WaitUntil(() => watcher.LatestOpenRooms!.Any(open => open.Code == room.Code));
     }
 
-    private async Task<TestClient> ConnectAsync(string? userId = null)
+    private async Task<TestClient> ConnectAsync(string? userId = null, string name = "Player")
     {
-        string token = TestTokens.Mint(userId ?? Guid.NewGuid().ToString());
+        string token = TestTokens.MintGuest(userId ?? Guid.NewGuid().ToString(), name);
         HubConnection connection = new HubConnectionBuilder()
             .WithUrl("http://localhost/hubs/gamehub", options =>
             {

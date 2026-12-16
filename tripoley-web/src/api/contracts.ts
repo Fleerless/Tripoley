@@ -42,11 +42,35 @@ export interface GameStateView {
   pokerShowdown: PokerShowdownView | null;
 }
 
+export interface GoogleAuthResponse {
+  needsUsername: boolean;
+  token: string | null;
+}
+
+export interface GoogleCompleteRequest {
+  idToken: string;
+  username: string;
+}
+
+export interface GoogleRequest {
+  idToken: string;
+}
+
+export interface GuestRequest {
+  displayName: string | null;
+}
+
 export interface HeartsAwardView {
   pool: ChipPoolType;
   seatIndex: number;
   chips: number;
   cards: CardDto[];
+}
+
+export interface MeResponse {
+  username: string;
+  chipBalance: number;
+  isGuest: boolean;
 }
 
 export interface OpenRoomView {
@@ -119,6 +143,10 @@ export interface SelfView {
   legalPlays: CardDto[];
   pokerSelection: CardDto[] | null;
   legalPokerActions: PokerActionType[];
+}
+
+export interface SessionResponse {
+  token: string;
 }
 
 export const ServerEvents = {
