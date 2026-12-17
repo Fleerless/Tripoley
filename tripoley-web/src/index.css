@@ -1156,3 +1156,21 @@ input {
 .poker-carryover {
   color: #ffb15c;
 }
+.ante-gate {
+  max-width: min(92%, 420px);
+  text-align: center;
+}
+.ante-blurb {
+  margin: 0;
+  line-height: 1.4;
+}
+.ante-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.ante-countdown {
+  font-weight: bold;
+  color: #d6475a;
+}

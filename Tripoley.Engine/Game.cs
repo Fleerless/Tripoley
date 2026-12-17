@@ -3,6 +3,7 @@ namespace Tripoley.Engine;
 public enum GamePhase
 {
     WaitingForDeal,
+    AwaitingAntes,
     DealComplete,
     HeartsInProgress,
     PokerInProgress,
@@ -15,6 +16,7 @@ public class Game
     private readonly Dictionary<Guid, Player> _players;
     private readonly List<Guid> _seatOrder;
     private readonly HashSet<Guid> _abandoned = [];
+    private HashSet<Guid> _antesOwed = [];
     private readonly Random _random;
     private Guid _dealerId;
     public Deal? CurrentDeal { get; private set; }
@@ -54,12 +56,14 @@ public class Game
     public void StartNewDeal()
     {
         if (GamePhase != GamePhase.WaitingForDeal) return;
+        DealToEligiblePlayers();
+    }
 
-        var eligible = _seatOrder
-            .Select(id => _players[id])
-            .Where(p => p.ChipCount >= Pools.AnteCost && !_abandoned.Contains(p.Id))
-            .ToList();
+    public void OpenAnteGate()
+    {
+        if (GamePhase != GamePhase.WaitingForDeal) return;
 
+        var eligible = EligiblePlayers();
         if (eligible.Count < MinPlayerCount)
         {
             GamePhase = GamePhase.GameComplete;
@@ -67,7 +71,39 @@ public class Game
             return;
         }
 
-        _dealerId = _dealerId == Guid.Empty 
+        _antesOwed = eligible.Select(player => player.Id).ToHashSet();
+        GamePhase = GamePhase.AwaitingAntes;
+    }
+
+    public bool OwesAnte(Guid playerId) =>
+        GamePhase == GamePhase.AwaitingAntes && _antesOwed.Contains(playerId);
+
+    public bool TryAnte(Guid playerId)
+    {
+        if (GamePhase != GamePhase.AwaitingAntes) return false;
+        if (!_antesOwed.Remove(playerId)) return false;
+
+        if (_antesOwed.Count == 0) DealToEligiblePlayers();
+        return true;
+    }
+
+    private List<Player> EligiblePlayers() =>
+        _seatOrder
+            .Select(id => _players[id])
+            .Where(p => p.ChipCount >= Pools.AnteCost && !_abandoned.Contains(p.Id))
+            .ToList();
+
+    private void DealToEligiblePlayers()
+    {
+        var eligible = EligiblePlayers();
+        if (eligible.Count < MinPlayerCount)
+        {
+            GamePhase = GamePhase.GameComplete;
+            CurrentDeal = null;
+            return;
+        }
+
+        _dealerId = _dealerId == Guid.Empty
             ? eligible[0].Id
             : NextEligibleDealer(_dealerId, eligible);
 
@@ -264,6 +300,11 @@ public class Game
         else if (phaseBeforeReevaluation == GamePhase.PokerInProgress)
         {
             OnPokerProgress(pokerPhaseBefore!.Value);
+        }
+        else if (phaseBeforeReevaluation == GamePhase.AwaitingAntes)
+        {
+            _antesOwed.Remove(playerId);
+            if (_antesOwed.Count == 0) DealToEligiblePlayers();
         }
     }
 

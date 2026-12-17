@@ -3,6 +3,7 @@ import type { Game } from "../useGame";
 import { orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
 import { useIsMobile } from "../useIsMobile";
 import { useMuted, useShuffleSound, useTurnSound } from "../sound";
+import { AntePanel } from "./AntePanel";
 import { CenterPile } from "./CenterPile";
 import { DealAnimation } from "./DealAnimation";
 import { HandDock } from "./HandDock";
@@ -62,6 +63,7 @@ export function Table({ game }: { game: Game }) {
             <Pools pools={gs?.pools ?? []} className="board-mobile" />
             <CenterPile card={gs?.lastPlayedCard ?? null} />
             <PokerPanel game={game} />
+            <AntePanel game={game} />
             <AnimatePresence>
               {gs?.phase === "DealComplete" && (
                 <DealAnimation seats={gs.seats} mySeatIndex={mySeatIndex} variant="mobile" />
@@ -103,6 +105,7 @@ export function Table({ game }: { game: Game }) {
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
         <PokerPanel game={game} />
+        <AntePanel game={game} />
         <TurnBanner show={isMichiganTurn} />
 
         {ordered.map((seat, i) => {

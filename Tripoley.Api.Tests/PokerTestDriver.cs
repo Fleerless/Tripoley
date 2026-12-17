@@ -22,6 +22,12 @@ internal static class PokerTestDriver
         while (room.AdvanceTransitionIfDue()) { }
     }
 
+    public static void AnteAll(Room room)
+    {
+        foreach (RoomMember member in room.Members())
+            room.TryAnte(member.UserId);
+    }
+
     public static void DriveToShowdownGate(Room room)
     {
         DriveThroughDealTransition(room);

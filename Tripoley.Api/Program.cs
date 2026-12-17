@@ -45,6 +45,7 @@ builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddSingleton<WalletSettlementService>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
 builder.Services.AddHostedService<PokerConfirmSweeper>();
+builder.Services.AddHostedService<AnteSweeper>();
 builder.Services.AddHostedService<DealTransitionSweeper>();
 builder.Services.AddHostedService<BotDriver>();
 

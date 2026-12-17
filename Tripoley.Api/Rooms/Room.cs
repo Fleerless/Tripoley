@@ -18,6 +18,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private static readonly TimeSpan PokerConfirmTimeout = TimeSpan.FromSeconds(30);
     private DateTimeOffset? _pokerConfirmDeadline;
+    private static readonly TimeSpan AnteTimeout = TimeSpan.FromSeconds(30);
+    private DateTimeOffset? _anteDeadline;
     private readonly TimeSpan _dealAnimationDuration = dealAnimationDuration ?? TimeSpan.FromSeconds(2);
     private readonly TimeSpan _heartsRevealDuration = heartsRevealDuration ?? TimeSpan.FromSeconds(7);
     private DateTimeOffset? _transitionDeadline;
@@ -347,15 +349,69 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         if (State != RoomState.InProgress || Game is null) return false;
         if (Game.GamePhase != GamePhase.WaitingForDeal) return false;
 
-        Game.StartNewDeal();
+        Game.OpenAnteGate();
+        AnteBotsNoLock();
+        ReconcileAfterAnteNoLock();
+
+        _anteDeadline = Game.GamePhase == GamePhase.AwaitingAntes
+            ? _time.GetUtcNow() + AnteTimeout
+            : null;
+        return true;
+    }
+
+    private void AnteBotsNoLock()
+    {
+        if (Game is null) return;
+        foreach (RoomMember member in _members.Where(member => member.IsBot))
+            Game.TryAnte(member.Player.Id);
+    }
+
+    private void ReconcileAfterAnteNoLock()
+    {
+        if (Game is null) return;
         if (Game.GamePhase == GamePhase.GameComplete)
-        {
             State = RoomState.Completed;
+        else if (Game.GamePhase == GamePhase.DealComplete)
+            BeginDealTransition();
+    }
+
+    public bool TryAnte(string userId)
+    {
+        lock (_lock)
+        {
+            if (State != RoomState.InProgress || Game is null) return false;
+
+            RoomMember? member = FindMemberNoLock(userId);
+            if (member is null || !Game.TryAnte(member.Player.Id)) return false;
+
+            ReconcileAfterAnteNoLock();
+            if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
             return true;
         }
+    }
 
-        BeginDealTransition();
-        return true;
+    public int? AnteSecondsRemaining()
+    {
+        lock (_lock)
+        {
+            if (Game?.GamePhase != GamePhase.AwaitingAntes || _anteDeadline is not { } deadline) return null;
+            double seconds = (deadline - _time.GetUtcNow()).TotalSeconds;
+            return (int)Math.Ceiling(Math.Max(0, seconds));
+        }
+    }
+
+    public IReadOnlyList<string> OverdueAnteUserIds()
+    {
+        lock (_lock)
+        {
+            if (Game?.GamePhase != GamePhase.AwaitingAntes) return [];
+            if (_anteDeadline is not { } deadline || _time.GetUtcNow() < deadline) return [];
+
+            return _members
+                .Where(member => !member.IsBot && Game.OwesAnte(member.Player.Id))
+                .Select(member => member.UserId)
+                .ToList();
+        }
     }
 
     private void BeginDealTransition()
@@ -405,6 +461,10 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
                     State = RoomState.Completed;
                 else if (Game.GamePhase == GamePhase.WaitingForDeal)
                     AdvanceToNextDealNoLock();
+                else if (Game.GamePhase == GamePhase.DealComplete)
+                    BeginDealTransition();
+
+                if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
             }
             else if (State == RoomState.InProgress && member.AccountId is { } leaverAccount && !_walletSettled)
             {
