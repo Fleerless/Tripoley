@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/Fleerless/Tripoley/compare/v0.2.0...v0.2.1) (2026-12-18)
+
+
+### Features
+
+* add an ante button before each deal ([#91](https://github.com/Fleerless/Tripoley/issues/91)) ([a540ca3](https://github.com/Fleerless/Tripoley/commit/a540ca3c9a3fb98f5109078d863228088be1e593)), closes [#88](https://github.com/Fleerless/Tripoley/issues/88)
+* bring-all-chips buy-in and per-room stakes ([#92](https://github.com/Fleerless/Tripoley/issues/92)) ([c2a6a26](https://github.com/Fleerless/Tripoley/commit/c2a6a26a1f45488c5c9528c8e4fed36783320801))
+
 ## [0.2.0](https://github.com/Fleerless/Tripoley/compare/v0.1.6...v0.2.0) (2026-12-16)
 
 
