@@ -44,10 +44,10 @@ describe("Landing", () => {
     const createRoom = vi.fn();
     renderLanding(makeGame({ createRoom }));
 
-    fireEvent.change(screen.getByRole("spinbutton", { name: /ante per pool/i }), {
+    fireEvent.change(screen.getByRole("slider", { name: /ante per pool/i }), {
       target: { value: "3" },
     });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /max poker raise/i }), {
+    fireEvent.change(screen.getByRole("slider", { name: /max poker raise/i }), {
       target: { value: "20" },
     });
     await userEvent.click(screen.getByRole("button", { name: /create room/i }));

@@ -2,12 +2,7 @@ import { useState } from "react";
 import type { Identity } from "../api/session";
 import type { Game } from "../useGame";
 import { ConnectionStatus } from "./ConnectionStatus";
-
-function clampInt(value: string, min: number, max: number): number {
-  const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return min;
-  return Math.min(max, Math.max(min, n));
-}
+import { StakeSlider } from "./StakeSlider";
 
 export function Landing({
   game,
@@ -55,28 +50,22 @@ export function Landing({
 
         <div className="create-room">
           <div className="stakes">
-            <label className="field stake-field">
-              <span className="field-label">ante (chips per pool)</span>
-              <input
-                aria-label="ante per pool"
-                type="number"
-                min={1}
-                max={5}
-                value={anteAmount}
-                onChange={(e) => setAnteAmount(clampInt(e.target.value, 1, 5))}
-              />
-            </label>
-            <label className="field stake-field">
-              <span className="field-label">max poker raise</span>
-              <input
-                aria-label="max poker raise"
-                type="number"
-                min={1}
-                max={25}
-                value={maxRaise}
-                onChange={(e) => setMaxRaise(clampInt(e.target.value, 1, 25))}
-              />
-            </label>
+            <StakeSlider
+              label="ante (chips per pool)"
+              ariaLabel="ante per pool"
+              min={1}
+              max={5}
+              value={anteAmount}
+              onChange={setAnteAmount}
+            />
+            <StakeSlider
+              label="max poker raise"
+              ariaLabel="max poker raise"
+              min={1}
+              max={25}
+              value={maxRaise}
+              onChange={setMaxRaise}
+            />
           </div>
           <button className="btn-primary" onClick={createRoom}>
             create room
