@@ -23,10 +23,7 @@ export function AnteGate({ gate, tableSeats, mySeatIndex, iOwe, anted, secondsLe
   return (
     <div className="poker-panel ante-gate">
       <div className="poker-title">Ante up</div>
-      <p className="ante-blurb">
-        {gate.cost} chips to the pools for the next deal. These are real chips from your bank, and
-        you keep them in play only if you ante.
-      </p>
+      <p className="ante-blurb">{gate.cost} chips to the pools for the next deal.</p>
 
       {iOwe && !anted ? (
         <>
