@@ -140,6 +140,10 @@ jobs:
         env:
           VITE_HUB_URL: ${{ vars.VITE_HUB_URL }}
           VITE_APP_VERSION: ${{ steps.version.outputs.value }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: |
           npm ci
           npm run build
