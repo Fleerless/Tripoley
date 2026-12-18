@@ -45,7 +45,8 @@ public class GameHubTests
         context.ConnectionId.Returns(identity);
         context.UserIdentifier.Returns(identity);
 
-        return new GameHub(registry, accounts, TestServices.Settlement(), NullLogger<GameHub>.Instance)
+        return new GameHub(registry, accounts, TestServices.Settlement(),
+            new Observability.TripoleyTelemetry(registry), NullLogger<GameHub>.Instance)
         { Clients = clients, Groups = groups, Context = context };
     }
 

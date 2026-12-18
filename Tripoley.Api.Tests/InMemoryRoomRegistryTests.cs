@@ -211,6 +211,38 @@ public class InMemoryRoomRegistryTests
     }
 
     [Fact]
+    public void ActiveRoomCount_CountsLobbyAndInProgressRooms()
+    {
+        var registry = new InMemoryRoomRegistry();
+        registry.Create().AddMember("user-1", "Jeff");
+
+        Room playing = registry.Create();
+        foreach ((string id, string name) in new[] { ("user-2", "Ann"), ("user-3", "Cy") })
+        {
+            playing.AddMember(id, name);
+            playing.SetReady(id, true);
+        }
+        playing.StartGame();
+
+        Assert.Equal(2, registry.ActiveRoomCount());
+    }
+
+    [Fact]
+    public void ConnectedPlayerCount_SumsConnectedHumansAndIgnoresDisconnected()
+    {
+        var registry = new InMemoryRoomRegistry();
+        Room room = registry.Create();
+        room.AddMember("user-1", "Jeff");
+        room.AddMember("user-2", "Ann");
+        room.MarkDisconnected("user-2");
+
+        Room other = registry.Create();
+        other.AddMember("user-3", "Cy");
+
+        Assert.Equal(2, registry.ConnectedPlayerCount());
+    }
+
+    [Fact]
     public void Create_CalledConcurrently_RegistersEveryRoomWithADistinctCode()
     {
         var registry = new InMemoryRoomRegistry();
