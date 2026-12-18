@@ -19,6 +19,15 @@ public class GameAnteGateTests
     }
 
     [Fact]
+    public void Constructor_ForwardsTheAnteAmountToThePools()
+    {
+        Game game = new(CreatePlayers(3), anteAmount: 4);
+
+        Assert.Equal(4, game.Pools.AnteAmount);
+        Assert.Equal(4 * ChipPools.PoolCount, game.Pools.AnteCost);
+    }
+
+    [Fact]
     public void OpenAnteGate_WhenFewerThanTwoCanAffordTheAnte_EndsTheGame()
     {
         Player[] players =

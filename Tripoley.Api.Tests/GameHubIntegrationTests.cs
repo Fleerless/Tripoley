@@ -38,7 +38,7 @@ public sealed class GameHubIntegrationTests : IDisposable
         await using TestClient alice = await ConnectAsync(name: "Alice");
         await using TestClient bob = await ConnectAsync(name: "Bob");
 
-        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom");
+        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom", 1, 10);
         await bob.Connection.InvokeAsync<RoomView>("JoinRoom", room.Code);
         await alice.Connection.InvokeAsync("SetReady", true);
         await bob.Connection.InvokeAsync("SetReady", true);
@@ -95,7 +95,7 @@ public sealed class GameHubIntegrationTests : IDisposable
         await using TestClient bob = await ConnectAsync(name: "Bob");
         TestClient alice = await ConnectAsync(aliceId, "Alice");
 
-        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom");
+        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom", 1, 10);
         await bob.Connection.InvokeAsync("JoinRoom", room.Code);
         await alice.Connection.InvokeAsync("SetReady", true);
         await bob.Connection.InvokeAsync("SetReady", true);
@@ -120,7 +120,7 @@ public sealed class GameHubIntegrationTests : IDisposable
         await using TestClient alice = await ConnectAsync(name: "Alice");
         TestClient bob = await ConnectAsync(bobId, "Bob");
 
-        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom");
+        RoomView room = await alice.Connection.InvokeAsync<RoomView>("CreateRoom", 1, 10);
         await bob.Connection.InvokeAsync<RoomView>("JoinRoom", room.Code);
         await WaitUntil(() => alice.LatestLobby?.Members.Any(member => member.Name == "Bob") == true);
 
@@ -139,7 +139,7 @@ public sealed class GameHubIntegrationTests : IDisposable
         Assert.Empty(watcher.LatestOpenRooms!);
 
         await using TestClient host = await ConnectAsync();
-        RoomView room = await host.Connection.InvokeAsync<RoomView>("CreateRoom");
+        RoomView room = await host.Connection.InvokeAsync<RoomView>("CreateRoom", 1, 10);
 
         await WaitUntil(() => watcher.LatestOpenRooms!.Any(open => open.Code == room.Code));
     }

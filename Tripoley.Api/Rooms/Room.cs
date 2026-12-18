@@ -4,11 +4,16 @@ using Tripoley.Engine;
 namespace Tripoley.Api.Rooms;
 
 public sealed class Room(string code, Random? random = null, TimeProvider? timeProvider = null,
-    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null)
+    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
+    int anteAmount = Game.DefaultAnteAmount, int betLimit = Game.DefaultBetLimit)
 {
     public string Code { get; } = code;
     public RoomState State { get; private set; } = RoomState.Lobby;
     public Game? Game { get; private set; }
+
+    public int AnteAmount { get; } = anteAmount;
+    public int MaxRaise { get; } = betLimit;
+    public int AntePerDeal => AnteAmount * ChipPools.PoolCount;
 
     public DateTimeOffset? EmptySince { get; private set; }
 
@@ -172,7 +177,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         {
             if (!CanStartNoLock()) return false;
 
-            Game = new Game(_members.Select(member => member.Player), _random);
+            Game = new Game(_members.Select(member => member.Player), _random, betLimit: MaxRaise, anteAmount: AnteAmount);
             Game.StartNewDeal();
             BeginDealTransition();
             State = RoomState.InProgress;
@@ -198,6 +203,22 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             return WalletMembersNoLock()
                 .Select(member => member.AccountId!.Value)
                 .ToList();
+        }
+    }
+
+    public void ApplyBuyIns(IReadOnlyDictionary<Guid, int> amounts)
+    {
+        lock (_lock)
+        {
+            foreach (RoomMember member in WalletMembersNoLock())
+            {
+                if (!amounts.TryGetValue(member.AccountId!.Value, out int amount)) continue;
+
+                Player player = member.Player;
+                int delta = amount - player.ChipCount;
+                if (delta > 0) player.AddChips(delta);
+                else if (delta < 0) player.TryRemoveChips(-delta);
+            }
         }
     }
 

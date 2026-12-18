@@ -84,6 +84,8 @@ export interface OpenRoomView {
   code: string;
   playerCount: number;
   capacity: number;
+  antePerDeal: number;
+  maxRaise: number;
 }
 
 export interface PlayerSeatView {
@@ -142,6 +144,8 @@ export interface RoomView {
   members: RoomMemberView[];
   maxPlayers: number;
   botAggression: number;
+  antePerDeal: number;
+  maxRaise: number;
 }
 
 export interface SelfView {

@@ -41,42 +41,58 @@ public sealed class EfAccountRepositoryTests(PostgresFixture fixture) : IClassFi
     }
 
     [Fact]
-    public async Task TryBuyInAsync_WithEnoughChips_DebitsEveryAccount()
+    public async Task TryWithdrawAllAsync_WithEnoughChips_DrainsEveryAccountAndReportsTheAmounts()
     {
         await using var db = fixture.NewContext();
         var alice = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
         var bob = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
 
-        var result = await Repo(db).TryBuyInAsync([alice.Id, bob.Id], 100);
+        var result = await Repo(db).TryWithdrawAllAsync([alice.Id, bob.Id], minimum: 1);
 
-        Assert.Equal(BuyInResult.Success, result);
-        Assert.Equal(Account.StartingChips - 100, (await Repo(db).GetAsync(alice.Id))!.ChipBalance);
-        Assert.Equal(Account.StartingChips - 100, (await Repo(db).GetAsync(bob.Id))!.ChipBalance);
+        Assert.Equal(BuyInResult.Success, result.Status);
+        Assert.Equal(Account.StartingChips, result.Amounts[alice.Id]);
+        Assert.Equal(Account.StartingChips, result.Amounts[bob.Id]);
+        Assert.Equal(0, (await Repo(db).GetAsync(alice.Id))!.ChipBalance);
+        Assert.Equal(0, (await Repo(db).GetAsync(bob.Id))!.ChipBalance);
     }
 
     [Fact]
-    public async Task TryBuyInAsync_WhenOneAccountCannotAfford_RollsBackEveryDebit()
+    public async Task TryWithdrawAllAsync_AtExactlyTheMinimum_Succeeds()
+    {
+        await using var db = fixture.NewContext();
+        var alice = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
+
+        var result = await Repo(db).TryWithdrawAllAsync([alice.Id], minimum: Account.StartingChips);
+
+        Assert.Equal(BuyInResult.Success, result.Status);
+        Assert.Equal(Account.StartingChips, result.Amounts[alice.Id]);
+    }
+
+    [Fact]
+    public async Task TryWithdrawAllAsync_WhenOneAccountIsBelowTheMinimum_RollsBackEveryDebit()
     {
         await using var db = fixture.NewContext();
         var alice = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
         var broke = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
-        await Repo(db).TryBuyInAsync([broke.Id], Account.StartingChips); // drain broke to 0
+        await Repo(db).TryWithdrawAllAsync([broke.Id], minimum: 1);
 
-        var result = await Repo(db).TryBuyInAsync([alice.Id, broke.Id], 100);
+        var result = await Repo(db).TryWithdrawAllAsync([alice.Id, broke.Id], minimum: 1);
 
-        Assert.Equal(BuyInResult.InsufficientFunds, result);
+        Assert.Equal(BuyInResult.InsufficientFunds, result.Status);
+        Assert.Empty(result.Amounts);
         Assert.Equal(Account.StartingChips, (await Repo(db).GetAsync(alice.Id))!.ChipBalance);
     }
 
     [Fact]
-    public async Task TryBuyInAsync_WithAnUnknownAccount_ReturnsUnknownAccount()
+    public async Task TryWithdrawAllAsync_WithAnUnknownAccount_RollsBackAndReturnsUnknownAccount()
     {
         await using var db = fixture.NewContext();
         var alice = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
 
-        var result = await Repo(db).TryBuyInAsync([alice.Id, Guid.NewGuid()], 100);
+        var result = await Repo(db).TryWithdrawAllAsync([alice.Id, Guid.NewGuid()], minimum: 1);
 
-        Assert.Equal(BuyInResult.UnknownAccount, result);
+        Assert.Equal(BuyInResult.UnknownAccount, result.Status);
+        Assert.Empty(result.Amounts);
         Assert.Equal(Account.StartingChips, (await Repo(db).GetAsync(alice.Id))!.ChipBalance);
     }
 

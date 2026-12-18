@@ -124,10 +124,10 @@ describe("useGame", () => {
 
     let returned: RoomView | undefined;
     await act(async () => {
-      returned = await result.current.createRoom();
+      returned = await result.current.createRoom(2, 15);
     });
 
-    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.CreateRoom);
+    expect(connection.invoke).toHaveBeenCalledWith(HubMethods.CreateRoom, 2, 15);
     expect(returned).toEqual(room);
     expect(result.current.room).toEqual(room);
   });
@@ -138,7 +138,7 @@ describe("useGame", () => {
 
     let returned: RoomView | undefined;
     await act(async () => {
-      returned = await result.current.createRoom();
+      returned = await result.current.createRoom(1, 10);
     });
 
     expect(returned).toBeUndefined();

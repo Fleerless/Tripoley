@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Identity } from "../api/session";
 import type { Game } from "../useGame";
 import { ConnectionStatus } from "./ConnectionStatus";
+import { StakeSlider } from "./StakeSlider";
 
 export function Landing({
   game,
@@ -14,10 +15,12 @@ export function Landing({
 }) {
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState(false);
+  const [anteAmount, setAnteAmount] = useState(1);
+  const [maxRaise, setMaxRaise] = useState(10);
 
   const name = identity.displayName;
 
-  const createRoom = () => game.createRoom();
+  const createRoom = () => game.createRoom(anteAmount, maxRaise);
 
   const joinByCode = () => {
     if (code.trim().length === 0) {
@@ -45,9 +48,29 @@ export function Landing({
           </button>
         </div>
 
-        <button className="btn-primary" onClick={createRoom}>
-          create room
-        </button>
+        <div className="create-room">
+          <div className="stakes">
+            <StakeSlider
+              label="ante (chips per pool)"
+              ariaLabel="ante per pool"
+              min={1}
+              max={5}
+              value={anteAmount}
+              onChange={setAnteAmount}
+            />
+            <StakeSlider
+              label="max poker raise"
+              ariaLabel="max poker raise"
+              min={1}
+              max={25}
+              value={maxRaise}
+              onChange={setMaxRaise}
+            />
+          </div>
+          <button className="btn-primary" onClick={createRoom}>
+            create room
+          </button>
+        </div>
 
         <div className="divider">or join by code</div>
 
@@ -75,6 +98,9 @@ export function Landing({
           {game.openRooms.map((room) => (
             <button key={room.code} className="room-button" onClick={() => joinListedRoom(room.code)}>
               <span className="room-code">{room.code}</span>
+              <span className="room-stakes">
+                ante {room.antePerDeal}/deal · max raise {room.maxRaise}
+              </span>
               <span className="room-count">
                 {room.playerCount}/{room.capacity}
               </span>
