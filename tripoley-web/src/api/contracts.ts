@@ -3,7 +3,7 @@
 
 export type ChipPoolType = "AceOfHearts" | "KingOfHearts" | "QueenOfHearts" | "JackOfHearts" | "TenOfHearts" | "KingQueenOfHearts" | "EightNineTen" | "Kitty" | "Pot";
 
-export type GamePhase = "WaitingForDeal" | "DealComplete" | "HeartsInProgress" | "PokerInProgress" | "MichiganRummyInProgress" | "GameComplete";
+export type GamePhase = "WaitingForDeal" | "AwaitingAntes" | "DealComplete" | "HeartsInProgress" | "PokerInProgress" | "MichiganRummyInProgress" | "GameComplete";
 
 export type PokerActionType = "Check" | "Bet" | "Call" | "Raise" | "Fold";
 
@@ -20,6 +20,12 @@ export type RoundPhase = "AwaitingOpeningLead" | "RunInProgress" | "RunStopped" 
 export type SeatPresence = "Active" | "Away" | "Abandoned";
 
 export type Suit = "Clubs" | "Diamonds" | "Hearts" | "Spades";
+
+export interface AnteGateView {
+  cost: number;
+  seatsOwing: number[];
+  secondsRemaining: number | null;
+}
 
 export interface CardDto {
   suit: Suit;
@@ -40,6 +46,7 @@ export interface GameStateView {
   heartsAwards: HeartsAwardView[] | null;
   poker: PokerStateView | null;
   pokerShowdown: PokerShowdownView | null;
+  anteGate: AnteGateView | null;
 }
 
 export interface GoogleAuthResponse {
@@ -158,6 +165,7 @@ export const ServerEvents = {
 
 export const HubMethods = {
   AddBot: "AddBot",
+  Ante: "Ante",
   ConfirmPokerResult: "ConfirmPokerResult",
   CreateRoom: "CreateRoom",
   JoinRoom: "JoinRoom",

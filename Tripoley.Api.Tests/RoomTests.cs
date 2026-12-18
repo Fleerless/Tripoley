@@ -279,12 +279,100 @@ public class RoomTests
         Assert.Equal(GamePhase.WaitingForDeal, room.Game!.GamePhase);
 
         bool advanced = room.AdvanceToNextDeal();
+        PokerTestDriver.AnteAll(room);
         PokerTestDriver.DriveThroughDealTransition(room);
 
         Assert.True(advanced);
         Assert.Equal(RoomState.InProgress, room.State);
         Assert.Equal(GamePhase.PokerInProgress, room.Game.GamePhase);
         Assert.NotNull(room.Game.CurrentPokerRound);
+    }
+
+    [Fact]
+    public void AdvanceToNextDeal_OnLaterDeals_WaitsAtTheAnteGateInsteadOfDealing()
+    {
+        Room room = CreateStartedRoom();
+        int dealtNumber = room.Game!.DealNumber;
+        PlayOutRound(room);
+
+        bool advanced = room.AdvanceToNextDeal();
+
+        Assert.True(advanced);
+        Assert.Equal(GamePhase.AwaitingAntes, room.Game.GamePhase);
+        Assert.Equal(dealtNumber, room.Game.DealNumber);
+
+        AnteGateView? gate = GameStateProjector.ToGameStateView(room.Game).AnteGate;
+        Assert.NotNull(gate);
+        Assert.Equal(room.Game.Pools.AnteCost, gate!.Cost);
+        Assert.Equal(room.Game.CurrentDeal!.Seats.Count, gate.SeatsOwing.Count);
+    }
+
+    [Fact]
+    public void AdvanceToNextDeal_AntesBotsAutomaticallySoOnlyHumansOweAtTheGate()
+    {
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        AddReadyMember(room, "human", "Jeff");
+        RoomMember bot = room.AddBot()!;
+        room.StartGame();
+        PlayOutRound(room);
+
+        room.AdvanceToNextDeal();
+
+        Assert.Equal(GamePhase.AwaitingAntes, room.Game!.GamePhase);
+        Guid humanId = room.FindMember("human")!.Player.Id;
+        Assert.False(room.Game.OwesAnte(bot.Player.Id));
+        Assert.True(room.Game.OwesAnte(humanId));
+    }
+
+    [Fact]
+    public void OverdueAnteUserIds_ReportsOwingHumansOnlyAfterTheDeadlinePasses()
+    {
+        FakeTimeProvider time = new();
+        Room room = new("ABCD", new Random(1), time, TimeSpan.Zero, TimeSpan.Zero);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PlayOutRound(room);
+        room.AdvanceToNextDeal();
+
+        Assert.Empty(room.OverdueAnteUserIds());
+
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        Assert.Equal(["user-1", "user-2"], room.OverdueAnteUserIds().OrderBy(id => id));
+    }
+
+    [Fact]
+    public void AnteSecondsRemaining_CountsDownFromTheGateDeadlineAndIsNullOtherwise()
+    {
+        FakeTimeProvider time = new();
+        Room room = new("ABCD", new Random(1), time, TimeSpan.Zero, TimeSpan.Zero);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PlayOutRound(room);
+
+        Assert.Null(room.AnteSecondsRemaining());
+
+        room.AdvanceToNextDeal();
+        Assert.Equal(30, room.AnteSecondsRemaining());
+
+        time.Advance(TimeSpan.FromSeconds(21));
+        Assert.Equal(9, room.AnteSecondsRemaining());
+    }
+
+    [Fact]
+    public void TryAnte_ByEveryoneAtTheGate_DealsTheNextHand()
+    {
+        Room room = CreateStartedRoom();
+        PlayOutRound(room);
+        room.AdvanceToNextDeal();
+
+        foreach (RoomMember member in room.Members())
+            room.TryAnte(member.UserId);
+
+        Assert.Equal(GamePhase.DealComplete, room.Game!.GamePhase);
+        Assert.Empty(room.OverdueAnteUserIds());
     }
 
     [Fact]
@@ -298,6 +386,7 @@ public class RoomTests
         {
             PlayOutRound(room);
             room.AdvanceToNextDeal();
+            PokerTestDriver.AnteAll(room);
         }
 
         Assert.True(room.State == RoomState.Completed, $"Seed {seed}: game never completed within {safety} deals.");
@@ -332,6 +421,7 @@ public class RoomTests
                                 + string.Join(",", seat.Hand.Cards.Select(c => $"{c.Rank}{c.Suit}")));
                 }
                 room.AdvanceToNextDeal();
+                PokerTestDriver.AnteAll(room);
             }
         }
     }

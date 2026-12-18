@@ -185,6 +185,23 @@ public class GameHubTests
     }
 
     [Fact]
+    public async Task Ante_WhenNotInARoom_Throws()
+    {
+        var hub = BuildHub(NewRegistry(), "nobody", out _, out _);
+        await Assert.ThrowsAsync<HubException>(() => hub.Ante());
+    }
+
+    [Fact]
+    public async Task Ante_WhenNoAnteIsOwed_Throws()
+    {
+        var registry = NewRegistry();
+        StartedRoom(registry);
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.Ante());
+    }
+
+    [Fact]
     public async Task StartGame_WithoutEnoughReadyPlayers_Throws()
     {
         var registry = NewRegistry();

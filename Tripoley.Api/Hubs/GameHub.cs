@@ -209,6 +209,15 @@ public sealed class GameHub(
         await BroadcastGameState(room);
     }
 
+    public async Task Ante()
+    {
+        var room = GetRoomOrThrow();
+        if (!room.TryAnte(UserId))
+            throw new HubException("You don't owe an ante right now.");
+
+        await BroadcastGameState(room);
+    }
+
     public async Task LeaveRoom()
     {
         var room = roomRegistry.Leave(UserId)
