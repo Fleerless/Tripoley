@@ -7,6 +7,8 @@ public enum BuyInResult
     UnknownAccount,
 }
 
+public sealed record WithdrawAllResult(BuyInResult Status, IReadOnlyDictionary<Guid, int> Amounts);
+
 public interface IAccountRepository
 {
     Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default);
@@ -16,7 +18,7 @@ public interface IAccountRepository
     Task<Account> CreateAsync(string googleSubject, string username, string? email,
         CancellationToken cancellationToken = default);
 
-    Task<BuyInResult> TryBuyInAsync(IReadOnlyList<Guid> accountIds, int amount,
+    Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum,
         CancellationToken cancellationToken = default);
 
     Task CreditAsync(Guid id, int amount, CancellationToken cancellationToken = default);

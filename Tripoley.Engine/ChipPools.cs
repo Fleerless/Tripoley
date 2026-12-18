@@ -15,12 +15,16 @@ public enum ChipPoolType
 
 public class ChipPools
 {
+    public static int PoolCount => Enum.GetValues<ChipPoolType>().Length;
+
     private readonly Dictionary<ChipPoolType, ChipPool> _chipPools = [];
-    public const int AnteAmount = 1;
+    public int AnteAmount { get; }
     public int AnteCost => AnteAmount * _chipPools.Count;
 
-    public ChipPools()
+    public ChipPools(int anteAmount = 1)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(anteAmount);
+        AnteAmount = anteAmount;
         foreach (ChipPoolType type in Enum.GetValues<ChipPoolType>())
         {
             _chipPools[type] = type == ChipPoolType.Pot ? new Pot() : new ChipPool(type);

@@ -3,6 +3,12 @@ import type { Identity } from "../api/session";
 import type { Game } from "../useGame";
 import { ConnectionStatus } from "./ConnectionStatus";
 
+function clampInt(value: string, min: number, max: number): number {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
 export function Landing({
   game,
   identity,
@@ -14,10 +20,12 @@ export function Landing({
 }) {
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState(false);
+  const [anteAmount, setAnteAmount] = useState(1);
+  const [maxRaise, setMaxRaise] = useState(10);
 
   const name = identity.displayName;
 
-  const createRoom = () => game.createRoom();
+  const createRoom = () => game.createRoom(anteAmount, maxRaise);
 
   const joinByCode = () => {
     if (code.trim().length === 0) {
@@ -45,9 +53,35 @@ export function Landing({
           </button>
         </div>
 
-        <button className="btn-primary" onClick={createRoom}>
-          create room
-        </button>
+        <div className="create-room">
+          <div className="stakes">
+            <label className="field stake-field">
+              <span className="field-label">ante (chips per pool)</span>
+              <input
+                aria-label="ante per pool"
+                type="number"
+                min={1}
+                max={5}
+                value={anteAmount}
+                onChange={(e) => setAnteAmount(clampInt(e.target.value, 1, 5))}
+              />
+            </label>
+            <label className="field stake-field">
+              <span className="field-label">max poker raise</span>
+              <input
+                aria-label="max poker raise"
+                type="number"
+                min={1}
+                max={25}
+                value={maxRaise}
+                onChange={(e) => setMaxRaise(clampInt(e.target.value, 1, 25))}
+              />
+            </label>
+          </div>
+          <button className="btn-primary" onClick={createRoom}>
+            create room
+          </button>
+        </div>
 
         <div className="divider">or join by code</div>
 
@@ -75,6 +109,9 @@ export function Landing({
           {game.openRooms.map((room) => (
             <button key={room.code} className="room-button" onClick={() => joinListedRoom(room.code)}>
               <span className="room-code">{room.code}</span>
+              <span className="room-stakes">
+                ante {room.antePerDeal}/deal · max raise {room.maxRaise}
+              </span>
               <span className="room-count">
                 {room.playerCount}/{room.capacity}
               </span>

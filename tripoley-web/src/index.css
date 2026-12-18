@@ -286,6 +286,27 @@ input {
   color: var(--cream);
   opacity: 0.8;
 }
+.room-stakes {
+  color: var(--cream);
+  opacity: 0.7;
+  font-size: 0.82em;
+  text-align: center;
+}
+.create-room {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stakes {
+  display: flex;
+  gap: 12px;
+}
+.stake-field {
+  flex: 1;
+}
+.stake-field input {
+  width: 100%;
+}
 
 .member-list {
   list-style: none;

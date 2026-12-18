@@ -561,6 +561,48 @@ public class RoomTests
         return room;
     }
 
+    [Fact]
+    public void Constructor_DefaultsToTheStandardAnteAndRaise()
+    {
+        Room room = new("ABCD");
+
+        Assert.Equal(Game.DefaultAnteAmount, room.AnteAmount);
+        Assert.Equal(Game.DefaultBetLimit, room.MaxRaise);
+        Assert.Equal(Game.DefaultAnteAmount * ChipPools.PoolCount, room.AntePerDeal);
+    }
+
+    [Fact]
+    public void StartGame_ForwardsTheConfiguredAnteToTheGamePools()
+    {
+        Room room = new("ABCD", anteAmount: 3, betLimit: 15);
+        AddReadyMember(room, "c0", "Alice");
+        AddReadyMember(room, "c1", "Bob");
+
+        Assert.True(room.StartGame());
+
+        Assert.Equal(3, room.Game!.Pools.AnteAmount);
+        Assert.Equal(3 * ChipPools.PoolCount, room.Game.Pools.AnteCost);
+        Assert.Equal(3 * ChipPools.PoolCount, room.AntePerDeal);
+        Assert.Equal(15, room.MaxRaise);
+    }
+
+    [Fact]
+    public void ApplyBuyIns_SetsEachWalletSeatStackToItsWithdrawnAmountAndLeavesGuestsAlone()
+    {
+        Room room = new("ABCD");
+        Guid alice = Guid.NewGuid();
+        Guid bob = Guid.NewGuid();
+        room.AddMember("c0", "Alice", alice);
+        room.AddMember("c1", "Bob", bob);
+        room.AddMember("c2", "Guest");
+
+        room.ApplyBuyIns(new Dictionary<Guid, int> { [alice] = 250, [bob] = 30 });
+
+        Assert.Equal(250, room.FindMember("c0")!.Player.ChipCount);
+        Assert.Equal(30, room.FindMember("c1")!.Player.ChipCount);
+        Assert.Equal(Game.StartingChips, room.FindMember("c2")!.Player.ChipCount);
+    }
+
     private static void AddReadyMember(Room room, string userId, string name)
     {
         room.AddMember(userId, name);

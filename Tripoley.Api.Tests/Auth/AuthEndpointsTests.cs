@@ -49,7 +49,7 @@ public sealed class AuthEndpointsTests : IDisposable
             return Task.FromResult(account);
         }
 
-        public Task<BuyInResult> TryBuyInAsync(IReadOnlyList<Guid> accountIds, int amount, CancellationToken cancellationToken = default) => Task.FromResult(BuyInResult.Success);
+        public Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum, CancellationToken cancellationToken = default) => Task.FromResult(new WithdrawAllResult(BuyInResult.Success, new Dictionary<Guid, int>()));
         public Task CreditAsync(Guid id, int amount, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

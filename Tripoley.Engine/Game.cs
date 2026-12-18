@@ -22,23 +22,26 @@ public class Game
     public Deal? CurrentDeal { get; private set; }
     public int DealNumber { get; private set; }
     public GamePhase GamePhase  { get; private set; } = GamePhase.WaitingForDeal;
-    public ChipPools Pools { get; } = new();
+    public ChipPools Pools { get; }
     public IReadOnlyList<HeartsAward>? CurrentHeartsAwards { get; private set; }
     public const int MinPlayerCount = 2;
     public const int MaxPlayerCount = 9;
     public const int StartingChips = 100;
     public const int DefaultBetLimit = 10;
+    public const int DefaultAnteAmount = 1;
     public MichiganRound? CurrentMichiganRound { get; private set; }
     public PokerRound? CurrentPokerRound { get; private set; }
     public IReadOnlyList<PokerAward>? CurrentPokerAwards { get; private set; }
     private readonly int _betLimit;
-    public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit)
+    public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit,
+        int anteAmount = DefaultAnteAmount)
     {
         ArgumentNullException.ThrowIfNull(players);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(betLimit);
 
         _random = random ?? Random.Shared;
         _betLimit = betLimit;
+        Pools = new ChipPools(anteAmount);
         _players = new Dictionary<Guid, Player>();
         _seatOrder = new List<Guid>();
 
