@@ -24,6 +24,7 @@ Players share one board over a real-time connection and compete across a round o
 - **Accounts and a persistent chip wallet.** Google sign-in backs a PostgreSQL-stored account and chip balance; a game draws a buy-in from the wallet and settles the remainder back when it ends. Guests can still play a quick game without an account.
 - **A tested, gated codebase.** xUnit and Vitest suites run on every push behind an 85% line-coverage floor, code-style verification, and a generated-contract check that keeps the C# and TypeScript types in sync.
 - **Shipped, not just built.** Deployed to AWS through a GitHub Actions pipeline using OIDC (no long-lived cloud keys).
+- **Observability baseline.** The API is instrumented with vendor-neutral OpenTelemetry: distributed traces (ASP.NET Core, HttpClient, Npgsql, and per-hub-method spans), runtime and HTTP metrics plus a few game-specific gauges, and structured logs correlated by trace and span id, all exported over OTLP.
 
 ## Tech stack
 
@@ -112,6 +113,24 @@ Tests are written to pin real rules and behavior, not to chase a coverage number
 ## CI/CD and deployment
 
 Every push and pull request runs build, test with the coverage gate, web lint/test/build, .NET format verification, and the contract check. Merges to the deployment branches trigger a GitHub Actions pipeline that publishes the API container to Elastic Beanstalk and the static client to S3 and CloudFront. AWS access uses GitHub's OIDC provider, so there are no long-lived credentials stored in the repository.
+
+## Observability
+
+The API emits OpenTelemetry traces, metrics, and structured logs through the standard SDK, so the backend is a configuration choice rather than a code dependency. Error and crash reporting runs through Sentry alongside it.
+
+- **Traces:** ASP.NET Core, HttpClient, and Npgsql auto-instrumentation, plus a SignalR hub filter that spans each hub-method call (tagged with the method, user, and room). Health-check probes are filtered out, and production sampling is configurable (`Otel:TracesSampleRatio`, default 5%).
+- **Metrics:** .NET runtime and HTTP metrics, plus `tripoley.rooms.active`, `tripoley.players.connected`, and `tripoley.games.started`.
+- **Logs:** `ILogger` output flows through the OpenTelemetry pipeline, stamped with the active trace and span id.
+
+Telemetry ships over OTLP to Grafana Cloud. The production exporter is configured entirely by standard environment variables on the Elastic Beanstalk environment, so no credentials live in the repository:
+
+| Variable | Purpose |
+| -------- | ------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint URL |
+| `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Basic <base64 instanceID:token>` |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
+
+With no endpoint configured, a local `dotnet run` in Development prints telemetry to the console instead.
 
 ## Running locally
 

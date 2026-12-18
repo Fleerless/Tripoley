@@ -116,6 +116,14 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
+    public int ConnectedHumanCount()
+    {
+        lock (_lock)
+        {
+            return _members.Count(member => !member.IsBot && member.IsConnected);
+        }
+    }
+
     public bool SetReady(string userId, bool isReady)
     {
         lock (_lock)

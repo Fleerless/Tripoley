@@ -3,6 +3,7 @@ namespace Tripoley.Api.Hubs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Tripoley.Api.Auth;
+using Tripoley.Api.Observability;
 using Tripoley.Api.Rooms;
 using Tripoley.Api.Contracts;
 using Tripoley.Data;
@@ -13,6 +14,7 @@ public sealed class GameHub(
     IRoomRegistry roomRegistry,
     IAccountRepository accounts,
     WalletSettlementService settlement,
+    TripoleyTelemetry telemetry,
     ILogger<GameHub> logger) : Hub
 {
     private const string LobbyGroup = "__lobby__";
@@ -106,6 +108,7 @@ public sealed class GameHub(
             throw new HubException("Can't start: need at least two players, all marked ready.");
 
         await BuyInAndStart(room);
+        telemetry.GameStarted();
 
         await BroadcastLobby(room);
         await BroadcastGameState(room);

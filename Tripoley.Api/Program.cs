@@ -15,6 +15,7 @@ using Tripoley.Api.Auth;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
+using Tripoley.Api.Observability;
 using Tripoley.Api.Rooms;
 using Tripoley.Data;
 using Tripoley.Engine;
@@ -42,10 +43,17 @@ builder.WebHost.UseSentry(options =>
     });
 });
 
-builder.Services.AddSignalR(options => options.AddFilter<SentryHubFilter>())
+builder.AddObservability(appVersion);
+
+builder.Services.AddSignalR(options =>
+    {
+        options.AddFilter<SentryHubFilter>();
+        options.AddFilter<ObservabilityHubFilter>();
+    })
     .AddJsonProtocol(options =>
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TripoleyTelemetry>();
 
 builder.Services.AddDbContext<TripoleyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Tripoley"),
@@ -136,6 +144,7 @@ builder.Services.AddCors(options =>
             .AllowCredentials()));
 
 var app = builder.Build();
+app.Services.GetRequiredService<TripoleyTelemetry>();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {

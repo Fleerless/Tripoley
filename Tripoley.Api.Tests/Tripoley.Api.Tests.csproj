@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <Include>[Tripoley.Api]*,[Tripoley.Data]*</Include>
-    <Exclude>[Tripoley.Api]Tripoley.Api.Contracts.*,[Tripoley.Api]Program,[Tripoley.Api]Tripoley.Api.Rooms.IdleRoomSweeper,[Tripoley.Api]Tripoley.Api.Rooms.PokerConfirmSweeper,[Tripoley.Api]Tripoley.Api.Rooms.AnteSweeper,[Tripoley.Data]Tripoley.Data.Migrations.*,[Tripoley.Data]Tripoley.Data.TripoleyDbContext,[Tripoley.Data]Tripoley.Data.TripoleyDesignTimeDbContextFactory</Exclude>
+    <Exclude>[Tripoley.Api]Tripoley.Api.Contracts.*,[Tripoley.Api]Program,[Tripoley.Api]Tripoley.Api.Rooms.IdleRoomSweeper,[Tripoley.Api]Tripoley.Api.Rooms.PokerConfirmSweeper,[Tripoley.Api]Tripoley.Api.Rooms.AnteSweeper,[Tripoley.Api]Tripoley.Api.Observability.ObservabilityExtensions,[Tripoley.Data]Tripoley.Data.Migrations.*,[Tripoley.Data]Tripoley.Data.TripoleyDbContext,[Tripoley.Data]Tripoley.Data.TripoleyDesignTimeDbContextFactory</Exclude>
   </PropertyGroup>
 
   <ItemGroup>

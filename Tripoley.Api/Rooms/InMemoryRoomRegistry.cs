@@ -54,6 +54,14 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
     {
         return _rooms.Values.Where(room => room.State == RoomState.InProgress).ToList();
     }
+    public int ActiveRoomCount()
+    {
+        return _rooms.Values.Count(room => room.State is RoomState.Lobby or RoomState.InProgress);
+    }
+    public int ConnectedPlayerCount()
+    {
+        return _rooms.Values.Sum(room => room.ConnectedHumanCount());
+    }
     public void Remove(string code)
     {
         if (_rooms.TryRemove(code, out var room))
