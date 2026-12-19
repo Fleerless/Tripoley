@@ -52,8 +52,7 @@ export function createWebAdService(config: AdConfig, deps: WebAdServiceDeps): Ad
         ins.style.display = "block";
         ins.dataset.adClient = config.client;
         ins.dataset.adSlot = slot;
-        ins.dataset.adFormat = "auto";
-        ins.dataset.fullWidthResponsive = "true";
+        ins.dataset.adFormat = "horizontal";
         if (config.testMode) ins.dataset.adtest = "on";
         node = ins;
 

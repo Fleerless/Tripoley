@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { useAds } from "./adContext";
 import { HouseAd } from "./HouseAd";
 import type { PassivePlacement } from "./types";
+import { AD_SLOT_HEIGHT, useRoomForAd } from "./useRoomForAd";
 
 type SlotState = "pending" | "filled" | "house";
 
-export function AdSlot({ placement, roomCode }: { placement: PassivePlacement; roomCode?: string }) {
+interface AdSlotProps {
+  placement: PassivePlacement;
+  roomCode?: string;
+}
+
+function AdUnit({ placement, roomCode }: AdSlotProps) {
   const { service, policy } = useAds();
   const containerRef = useRef<HTMLDivElement>(null);
   const allowedRef = useRef<boolean | null>(null);
@@ -24,9 +30,20 @@ export function AdSlot({ placement, roomCode }: { placement: PassivePlacement; r
   }, [service, policy, placement]);
 
   return (
-    <div className="ad-slot" data-state={state}>
+    <div className="ad-unit" data-state={state}>
       <div ref={containerRef} className="ad-slot-display" hidden={state === "house"} />
       {state === "house" && <HouseAd placement={placement} roomCode={roomCode} />}
+    </div>
+  );
+}
+
+export function AdSlot(props: AdSlotProps) {
+  const slotRef = useRef<HTMLDivElement>(null);
+  const hasRoom = useRoomForAd(slotRef);
+
+  return (
+    <div ref={slotRef} className="ad-slot" hidden={!hasRoom} style={{ height: AD_SLOT_HEIGHT }}>
+      {hasRoom && <AdUnit {...props} />}
     </div>
   );
 }
