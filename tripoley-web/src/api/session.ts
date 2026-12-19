@@ -2,7 +2,7 @@ export const HUB_URL =
   (import.meta.env.VITE_HUB_URL as string | undefined) ??
   "http://localhost:5106/hubs/gamehub";
 
-const API_BASE = HUB_URL.replace(/\/hubs\/.*$/, "");
+export const API_BASE = HUB_URL.replace(/\/hubs\/.*$/, "");
 const TOKEN_KEY = "tripoley.session.token";
 
 export interface Identity {
@@ -24,6 +24,10 @@ export function getToken(): string {
   const token = currentToken();
   if (!token) throw new Error("Not signed in.");
   return token;
+}
+
+export function saveToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
 }
 
 export function signOut(): void {
@@ -67,7 +71,7 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function errorFor(res: Response): Promise<Error> {
+export async function errorFor(res: Response): Promise<Error> {
   if (res.status === 401) return new Error("Google could not verify that sign-in.");
   if (res.status === 409) return new Error("That username is taken.");
   try {

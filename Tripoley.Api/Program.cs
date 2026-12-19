@@ -13,7 +13,9 @@ using Tripoley.Api.Auth;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
+using Tripoley.Api.Profile;
 using Tripoley.Api.Rooms;
+using Tripoley.Api.Stats;
 using Tripoley.Data;
 using Tripoley.Engine;
 
@@ -30,6 +32,7 @@ builder.Services.AddDbContext<TripoleyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Tripoley"),
         npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddScoped<IAccountRepository, EfAccountRepository>();
+builder.Services.AddScoped<IAccountStatsRepository, EfAccountStatsRepository>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TripoleyDbContext>("database", tags: ["ready"]);
@@ -41,6 +44,8 @@ builder.Services.Configure<HealthCheckServiceOptions>(options =>
         registration.Timeout = TimeSpan.FromSeconds(5);
 });
 
+builder.Services.AddSingleton<OutcomeChannel>();
+builder.Services.AddHostedService<StatsRecorder>();
 builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddSingleton<WalletSettlementService>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
@@ -167,6 +172,9 @@ app.MapPost("/auth/google", async (GoogleRequest request, IGoogleTokenValidator 
     var account = await accounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
     if (account is null) return Results.Ok(new GoogleAuthResponse(NeedsUsername: true, Token: null));
 
+    if (identity.Email is not null && identity.Email != account.Email)
+        await accounts.UpdateEmailAsync(account.Id, identity.Email, cancellationToken);
+
     var token = issuer.Issue(account.Id.ToString(), account.Username, isGuest: false);
     return Results.Ok(new GoogleAuthResponse(NeedsUsername: false, Token: token));
 }).RequireRateLimiting(SessionMintPolicy);
@@ -210,6 +218,8 @@ app.MapGet("/me", async (ClaimsPrincipal user, IAccountRepository accounts, Canc
 
     return Results.Ok(new MeResponse(displayName, Game.StartingChips, IsGuest: true));
 }).RequireAuthorization();
+
+app.MapProfileEndpoints(SessionMintPolicy);
 
 app.MapHub<GameHub>(GameHubPath);
 

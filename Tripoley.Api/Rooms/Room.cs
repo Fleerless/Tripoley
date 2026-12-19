@@ -1,4 +1,5 @@
 using Tripoley.Api.Bots;
+using Tripoley.Api.Stats;
 using Tripoley.Engine;
 
 namespace Tripoley.Api.Rooms;
@@ -35,6 +36,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private WalletSettlement? _pendingLeaverRefund;
 
     public event Action<string>? MemberAdded;
+    public event Action<IReadOnlyList<AccountEvent>>? OutcomesProduced;
 
     public RoomMember? AddMember(string userId, string name, Guid? accountId = null)
     {
@@ -182,6 +184,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             BeginDealTransition();
             State = RoomState.InProgress;
             _startInitiated = false;
+            PublishGameStartedNoLock();
             return true;
         }
     }
@@ -273,7 +276,9 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             int seatIndex = SeatIndexOfNoLock(userId);
             if (seatIndex < 0) return false;
 
-            return Game.TryPlayCard(seatIndex, card);
+            bool played = Game.TryPlayCard(seatIndex, card);
+            PublishOutcomesNoLock();
+            return played;
         }
     }
 
@@ -287,6 +292,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             bool selected = Game.TrySelectPokerCards(seatIndex, cards);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return selected;
         }
@@ -302,6 +308,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             bool acted = Game.TryPokerAction(seatIndex, action, amount);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return acted;
         }
@@ -317,6 +324,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             Game.ConfirmPokerResult(seatIndex);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return true;
         }
@@ -333,6 +341,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             Game.GhostConfirmPokerResult(seatIndex);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return true;
         }
@@ -345,6 +354,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (Game is null || _pokerConfirmDeadline is not { } deadline || _time.GetUtcNow() < deadline) return false;
 
             Game.ForcePokerConfirmTimeout();
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return true;
         }
@@ -453,6 +463,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             {
                 case GamePhase.DealComplete:
                     Game.StartHeartsPhase();
+                    PublishOutcomesNoLock();
                     _transitionDeadline = _time.GetUtcNow() + _heartsRevealDuration;
                     return true;
                 case GamePhase.HeartsInProgress:
@@ -478,6 +489,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id) && otherHumansRemain)
             {
                 Game.Abandon(member.Player.Id);
+                PublishOutcomesNoLock();
                 if (Game.GamePhase == GamePhase.GameComplete)
                     State = RoomState.Completed;
                 else if (Game.GamePhase == GamePhase.WaitingForDeal)
@@ -506,6 +518,53 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (Game is null) throw new InvalidOperationException("No game in progress.");
             return read(Game, _members);
         }
+    }
+
+    private void PublishGameStartedNoLock()
+    {
+        List<AccountEvent> events = [.. WalletMembersNoLock().Select(member => (AccountEvent)new GameStarted(member.AccountId!.Value))];
+        if (events.Count > 0) OutcomesProduced?.Invoke(events);
+    }
+
+    private void PublishOutcomesNoLock()
+    {
+        if (Game is null) return;
+
+        IReadOnlyList<GameOutcome> outcomes = Game.DrainOutcomes();
+        List<AccountEvent> events = [.. outcomes.SelectMany(AccountEventsFor)];
+        if (events.Count > 0) OutcomesProduced?.Invoke(events);
+    }
+
+    private IEnumerable<AccountEvent> AccountEventsFor(GameOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case MichiganRoundWon won:
+                if (AccountOfSeatNoLock(won.SeatIndex) is { } michiganWinner)
+                    yield return new MichiganRoundWin(michiganWinner);
+                break;
+
+            case HeartsSettled settled:
+                foreach (var bySeat in settled.Awards.GroupBy(award => award.SeatIndex))
+                    if (AccountOfSeatNoLock(bySeat.Key) is { } holder)
+                        yield return new HeartsPayout(holder, bySeat.Select(award => award.Pool).ToHashSet());
+                break;
+
+            case PokerRoundResolved resolved:
+                foreach (int seat in resolved.DealtInSeats)
+                    if (AccountOfSeatNoLock(seat) is { } player)
+                        yield return new PokerHandPlayed(player, resolved.Winners.FirstOrDefault(winner => winner.SeatIndex == seat));
+                break;
+        }
+    }
+
+    private Guid? AccountOfSeatNoLock(int seatIndex)
+    {
+        if (Game?.CurrentDeal is not { } deal) return null;
+
+        Guid playerId = deal.Seats[seatIndex].Player.Id;
+        RoomMember? member = _members.FirstOrDefault(candidate => candidate.Player.Id == playerId);
+        return member is { IsBot: false, AccountId: { } accountId } ? accountId : null;
     }
 
     private RoomMember? FindMemberNoLock(string userId) =>
