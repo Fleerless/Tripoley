@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Identity } from "../api/session";
 import type { Game } from "../useGame";
+import { AdSlot } from "../ads/AdSlot";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { StakeSlider } from "./StakeSlider";
 
@@ -108,6 +109,8 @@ export function Landing({
           ))}
         </div>
       </div>
+
+      <AdSlot placement="landing" />
     </div>
   );
 }

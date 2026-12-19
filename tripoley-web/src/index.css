@@ -1219,3 +1219,40 @@ input {
   font-weight: bold;
   color: #d6475a;
 }
+
+.ad-slot {
+  width: 100%;
+  min-height: 100px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ad-slot-display {
+  width: 100%;
+}
+.house-ad {
+  width: 100%;
+  min-height: 100px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px dashed var(--brass);
+  background: linear-gradient(160deg, #1b3147, #0d2032);
+}
+.house-ad-title {
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--pink);
+  text-shadow: 0 0 10px var(--pink);
+}
+.house-ad-copy {
+  font-size: 12px;
+  color: #9fb0c8;
+}
