@@ -38,6 +38,15 @@ describe("Welcome", () => {
     expect(screen.getByText(/not configured/i)).toBeInTheDocument();
   });
 
+  it("links to the public how-to-play page without requiring sign-in", () => {
+    render(<Welcome onSignedIn={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: /how to play/i })).toHaveAttribute(
+      "href",
+      "/how-to-play.html",
+    );
+  });
+
   it("signs in as a guest with the entered name", async () => {
     const onSignedIn = vi.fn();
     render(<Welcome onSignedIn={onSignedIn} />);

@@ -108,6 +108,15 @@ describe("Landing", () => {
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
+  it("links to the how-to-play page", () => {
+    renderLanding(makeGame());
+
+    expect(screen.getByRole("link", { name: /how to play/i })).toHaveAttribute(
+      "href",
+      "/how-to-play.html",
+    );
+  });
+
   it("shows a placeholder when no rooms are open and surfaces connection errors", () => {
     renderLanding(makeGame({ connected: false, error: "no server" }));
 
