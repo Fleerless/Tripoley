@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Tripoley.Api.Analytics;
 using Tripoley.Api.Auth;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
@@ -25,6 +26,7 @@ builder.Services.AddSignalR()
     .AddJsonProtocol(options =>
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.AddGameAnalytics();
 
 builder.Services.AddDbContext<TripoleyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Tripoley"),
@@ -115,6 +117,9 @@ builder.Services.AddCors(options =>
             .AllowCredentials()));
 
 var app = builder.Build();
+
+if (app.Services.GetRequiredService<IGameAnalytics>() is NullGameAnalytics)
+    app.Logger.LogInformation("Product analytics disabled: {SettingKey} is not configured.", AnalyticsExtensions.ProjectTokenKey);
 
 if (!app.Environment.IsEnvironment("Testing"))
 {

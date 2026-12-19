@@ -2,6 +2,7 @@ namespace Tripoley.Api.Hubs;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Tripoley.Api.Analytics;
 using Tripoley.Api.Auth;
 using Tripoley.Api.Rooms;
 using Tripoley.Api.Contracts;
@@ -13,6 +14,7 @@ public sealed class GameHub(
     IRoomRegistry roomRegistry,
     IAccountRepository accounts,
     WalletSettlementService settlement,
+    IGameAnalytics analytics,
     ILogger<GameHub> logger) : Hub
 {
     private const string LobbyGroup = "__lobby__";
@@ -69,6 +71,11 @@ public sealed class GameHub(
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, LobbyGroup);
         logger.LogInformation("User {UserId} created room {RoomCode}.", UserId, room.Code);
+        TrackCaller(AnalyticsEvents.RoomCreated, new Dictionary<string, object>
+        {
+            [AnalyticsProperties.AnteAmount] = clampedAnte,
+            [AnalyticsProperties.MaxRaise] = clampedRaise,
+        });
         await BroadcastOpenRooms();
         return RoomView.FromRoom(room);
     }
@@ -87,6 +94,7 @@ public sealed class GameHub(
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, LobbyGroup);
         logger.LogInformation("User {UserId} joined room {RoomCode}.", UserId, room.Code);
+        TrackCaller(AnalyticsEvents.RoomJoined);
         await BroadcastLobby(room);
         await BroadcastOpenRooms();
         return RoomView.FromRoom(room);
@@ -106,6 +114,7 @@ public sealed class GameHub(
             throw new HubException("Can't start: need at least two players, all marked ready.");
 
         await BuyInAndStart(room);
+        TrackGameStarted(room);
 
         await BroadcastLobby(room);
         await BroadcastGameState(room);
@@ -233,14 +242,17 @@ public sealed class GameHub(
         if (!room.TryAnte(UserId))
             throw new HubException("You don't owe an ante right now.");
 
+        TrackCaller(AnalyticsEvents.AnteClicked);
         await BroadcastGameState(room);
     }
 
     public async Task LeaveRoom()
     {
+        var stage = roomRegistry.FindByUserId(UserId) is { } current ? DescribeStage(current) : null;
         var room = roomRegistry.Leave(UserId)
             ?? throw new HubException("You are not in a room.");
         logger.LogInformation("User {UserId} left room {RoomCode}.", UserId, room.Code);
+        TrackCaller(AnalyticsEvents.PlayerLeftRoom, stage);
 
         await settlement.CreditLeaverRefundAsync(room);
         await settlement.SettleAsync(room);
@@ -281,6 +293,43 @@ public sealed class GameHub(
 
     private string DisplayName =>
         Context.User?.FindFirst(SessionClaims.DisplayName)?.Value is { Length: > 0 } name ? name : "Player";
+
+    private void TrackCaller(string eventName, Dictionary<string, object>? properties = null)
+    {
+        properties ??= [];
+        properties[AnalyticsProperties.IsGuest] = AccountId is null;
+        analytics.Track(UserId, eventName, properties);
+    }
+
+    private void TrackGameStarted(Room room)
+    {
+        var members = room.Members();
+        int botCount = members.Count(member => member.IsBot);
+
+        foreach (var member in members.Where(member => !member.IsBot))
+        {
+            var properties = new Dictionary<string, object>
+            {
+                [AnalyticsProperties.IsGuest] = member.AccountId is null,
+                [AnalyticsProperties.PlayerCount] = members.Count,
+                [AnalyticsProperties.BotCount] = botCount,
+                [AnalyticsProperties.AnteAmount] = room.AnteAmount,
+                [AnalyticsProperties.MaxRaise] = room.MaxRaise,
+            };
+            if (botCount > 0)
+                properties[AnalyticsProperties.BotAggression] = room.BotAggression;
+
+            analytics.Track(member.UserId, AnalyticsEvents.GameStarted, properties);
+        }
+    }
+
+    private static Dictionary<string, object> DescribeStage(Room room)
+    {
+        var properties = new Dictionary<string, object> { [AnalyticsProperties.RoomState] = room.State.ToString() };
+        if (room.Game is { } game)
+            properties[AnalyticsProperties.GamePhase] = game.GamePhase.ToString();
+        return properties;
+    }
 
     private static string RequireCode(string roomCode)
     {
