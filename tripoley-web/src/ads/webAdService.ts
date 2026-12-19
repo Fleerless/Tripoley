@@ -10,7 +10,13 @@ export interface WebAdServiceDeps {
 
 export function createWebAdService(config: AdConfig, deps: WebAdServiceDeps): AdService {
   let scriptReady: Promise<void> | null = null;
-  const ensureScript = () => (scriptReady ??= deps.loadScript(config));
+  const ensureScript = () => {
+    scriptReady ??= deps.loadScript(config).catch((error: unknown) => {
+      scriptReady = null;
+      throw error;
+    });
+    return scriptReady;
+  };
 
   let rewardedInFlight = false;
 

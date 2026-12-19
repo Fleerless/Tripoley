@@ -118,4 +118,19 @@ describe("AdSlot", () => {
     expect(writeText).toHaveBeenCalledWith("ABCD");
     expect(screen.getByRole("button", { name: "copied" })).toBeInTheDocument();
   });
+
+  it("keeps the copy button usable when the clipboard rejects", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    const { service } = serviceReporting("unavailable");
+
+    render(
+      <AdProvider ads={{ service, policy: allowAll }}>
+        <AdSlot placement="lobby" roomCode="ABCD" />
+      </AdProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "copy code ABCD" }));
+
+    expect(screen.getByRole("button", { name: "copy code ABCD" })).toBeInTheDocument();
+  });
 });

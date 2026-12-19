@@ -6,8 +6,12 @@ function LobbyHouseAd({ roomCode }: { roomCode: string | undefined }) {
 
   const copyCode = async () => {
     if (roomCode === undefined) return;
-    await navigator.clipboard.writeText(roomCode);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   };
 
   return (

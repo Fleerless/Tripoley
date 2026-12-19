@@ -131,6 +131,20 @@ describe("web ad service rewarded", () => {
     delete window.adBreak;
   });
 
+  it("retries loading the script after a failed load", async () => {
+    const requests = fakeAdBreak();
+    const load = vi.fn().mockRejectedValueOnce(new Error("blocked")).mockResolvedValue(undefined);
+    const service = createWebAdService(config, { loadScript: load, displayTimeoutMs: 1000, offerTimeoutMs: 500 });
+
+    await expect(service.prepareRewarded("refill")).resolves.toBeNull();
+    const retry = service.prepareRewarded("refill");
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    requests[0].adBreakDone({ breakStatus: "noAdPreloaded" });
+    await retry;
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it("returns no offer when the script is blocked", async () => {
     const { service } = setup(() => Promise.reject(new Error("blocked")));
 

@@ -16,7 +16,10 @@ export function injectAdSenseScript(config: AdConfig): Promise<void> {
     script.src = `${ADSENSE_SCRIPT_URL}?client=${encodeURIComponent(config.client)}`;
     if (config.testMode) script.dataset.adbreakTest = "on";
     script.addEventListener("load", () => resolve());
-    script.addEventListener("error", () => reject(new Error("ad script failed to load")));
+    script.addEventListener("error", () => {
+      script.remove();
+      reject(new Error("ad script failed to load"));
+    });
     document.head.appendChild(script);
   });
 }
