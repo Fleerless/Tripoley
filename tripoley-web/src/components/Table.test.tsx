@@ -233,3 +233,29 @@ describe("Table (turn banner)", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
+
+describe("Table (refill prompt)", () => {
+  it("opens the refill dialog when the viewer has no chips left and stays closed once dismissed", async () => {
+    setViewport(false);
+    const game = makeGame();
+    game.gameState = {
+      ...game.gameState!,
+      seats: [seats[0], { ...seats[1], chipCount: 0 }],
+    };
+
+    render(<Table game={game} />);
+    expect(screen.getByRole("dialog", { name: /refill chips/i })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not open the dialog for a viewer with chips", () => {
+    setViewport(false);
+
+    render(<Table game={makeGame()} />);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+

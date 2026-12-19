@@ -42,8 +42,19 @@ describe("Profile", () => {
     expect(screen.getByText("7")).toBeInTheDocument();
     expect(screen.getByText("25%")).toBeInTheDocument();
     expect(screen.getByText(/achievements \(1\/2\)/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /buy chips/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /buy chips/i })).toBeEnabled();
     expect(screen.getByText(/jeff@example\.com/)).toBeInTheDocument();
+  });
+
+  it("opens the refill dialog and reloads the bank when it closes", async () => {
+    renderProfile();
+    await userEvent.click(await screen.findByRole("button", { name: /buy chips/i }));
+    expect(screen.getByRole("dialog", { name: /refill chips/i })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.fetchProfile).toHaveBeenCalledTimes(2);
   });
 
   it("shows a dash instead of a win rate before any poker hand", async () => {

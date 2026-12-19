@@ -1394,6 +1394,39 @@ input {
   letter-spacing: 1px;
   white-space: nowrap;
 }
+.refill-modal {
+  max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.refill-packs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.refill-pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 8px 12px;
+}
+.refill-pack strong {
+  color: var(--amber);
+  font-size: 16px;
+}
+.refill-badge {
+  position: absolute;
+  top: -8px;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--amber);
+  color: #1a1020;
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

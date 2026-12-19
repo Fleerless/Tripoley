@@ -3,6 +3,7 @@ import type { ProfileResponse } from "../api/contracts";
 import { ACHIEVEMENT_INFO } from "../lib/achievements";
 import { useProfile } from "../useProfile";
 import { Avatar, AvatarDialog } from "./AvatarPicker";
+import { RefillDialog } from "./RefillDialog";
 
 function winRate(profile: ProfileResponse): string {
   if (profile.pokerHandsPlayed === 0) return "-";
@@ -10,7 +11,7 @@ function winRate(profile: ProfileResponse): string {
 }
 
 export function Profile({ onBack, onSessionChanged }: { onBack: () => void; onSessionChanged: () => void }) {
-  const { profile, loadError, saveError, saving, save } = useProfile(onSessionChanged);
+  const { profile, loadError, saveError, saving, save, reload } = useProfile(onSessionChanged);
 
   return (
     <div className="screen">
@@ -23,7 +24,9 @@ export function Profile({ onBack, onSessionChanged }: { onBack: () => void; onSe
         </div>
         {loadError && <span className="field-error">{loadError}</span>}
         {!profile && !loadError && <p className="muted">loading...</p>}
-        {profile && <ProfileBody profile={profile} saveError={saveError} saving={saving} save={save} />}
+        {profile && (
+          <ProfileBody profile={profile} saveError={saveError} saving={saving} save={save} reload={reload} />
+        )}
       </div>
     </div>
   );
@@ -34,15 +37,18 @@ function ProfileBody({
   saveError,
   saving,
   save,
+  reload,
 }: {
   profile: ProfileResponse;
   saveError: string | null;
   saving: boolean;
   save: (username: string, avatarKey: string | null) => Promise<boolean>;
+  reload: () => Promise<void>;
 }) {
   const [username, setUsername] = useState(profile.username);
   const [avatarKey, setAvatarKey] = useState(profile.avatarKey);
   const [pickingAvatar, setPickingAvatar] = useState(false);
+  const [refilling, setRefilling] = useState(false);
 
   const dirty = username.trim() !== profile.username || avatarKey !== profile.avatarKey;
   const unlockedCount = profile.achievements.filter((a) => a.unlocked).length;
@@ -80,8 +86,8 @@ function ProfileBody({
           <span className="field-label">bank</span>
           <strong>{profile.chipBalance} chips</strong>
         </div>
-        <button className="btn-start" disabled title="Coming soon">
-          buy chips (soon)
+        <button className="btn-start" onClick={() => setRefilling(true)}>
+          buy chips
         </button>
       </div>
 
@@ -134,6 +140,15 @@ function ProfileBody({
           );
         })}
       </ul>
+
+      {refilling && (
+        <RefillDialog
+          onClose={() => {
+            setRefilling(false);
+            void reload();
+          }}
+        />
+      )}
 
       {pickingAvatar && (
         <AvatarDialog

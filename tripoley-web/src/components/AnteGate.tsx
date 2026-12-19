@@ -10,15 +10,29 @@ interface AnteGateProps {
   iOwe: boolean;
   anted: boolean;
   secondsLeft: number | null;
+  myChips: number;
   onAnte: () => void;
   onLeave: () => void;
+  onRefill: () => void;
 }
 
-export function AnteGate({ gate, tableSeats, mySeatIndex, iOwe, anted, secondsLeft, onAnte, onLeave }: AnteGateProps) {
+export function AnteGate({
+  gate,
+  tableSeats,
+  mySeatIndex,
+  iOwe,
+  anted,
+  secondsLeft,
+  myChips,
+  onAnte,
+  onLeave,
+  onRefill,
+}: AnteGateProps) {
   const waitingOn = gate.seatsOwing
     .filter((seat) => seat !== mySeatIndex)
     .map((seat) => seatName(tableSeats, seat));
   const showCountdown = secondsLeft !== null && secondsLeft <= COUNTDOWN_FROM;
+  const shortBy = gate.cost - myChips;
 
   return (
     <div className="poker-panel ante-gate">
@@ -32,10 +46,17 @@ export function AnteGate({ gate, tableSeats, mySeatIndex, iOwe, anted, secondsLe
               {secondsLeft}s to ante or you forfeit and leave
             </div>
           )}
+          {shortBy > 0 && <p className="ante-blurb">You need {shortBy} more chips to ante.</p>}
           <div className="ante-actions">
-            <button type="button" className="poker-btn" onClick={onAnte}>
-              Ante {gate.cost}
-            </button>
+            {shortBy > 0 ? (
+              <button type="button" className="poker-btn" onClick={onRefill}>
+                Refill chips
+              </button>
+            ) : (
+              <button type="button" className="poker-btn" onClick={onAnte}>
+                Ante {gate.cost}
+              </button>
+            )}
             <button type="button" className="poker-btn poker-fold" onClick={onLeave}>
               Leave game
             </button>

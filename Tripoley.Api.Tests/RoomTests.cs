@@ -343,6 +343,75 @@ public class RoomTests
     }
 
     [Fact]
+    public void AdvanceToNextDeal_HoldsABrokeAccountAtTheGateUntilTheyTopUpAndAnte()
+    {
+        Room room = CreateStartedRoomWithAccounts(out _, out Guid bobAccount, new FakeTimeProvider());
+        PlayOutRound(room);
+        DrainChips(room, "user-bob");
+
+        room.AdvanceToNextDeal();
+
+        Assert.Equal(GamePhase.AwaitingAntes, room.Game!.GamePhase);
+        Assert.True(room.TryAnte("user-alice"));
+        Assert.False(room.TryAnte("user-bob"));
+
+        Assert.True(room.TryTopUp(bobAccount, "stripe:cs_1", 100));
+
+        Assert.True(room.TryAnte("user-bob"));
+        Assert.Equal(GamePhase.DealComplete, room.Game.GamePhase);
+    }
+
+    [Fact]
+    public void OverdueAnteUserIds_IncludesABrokeAccountWhoNeverTopsUp()
+    {
+        FakeTimeProvider time = new();
+        Room room = CreateStartedRoomWithAccounts(out _, out _, time);
+        PlayOutRound(room);
+        DrainChips(room, "user-bob");
+        room.AdvanceToNextDeal();
+        room.TryAnte("user-alice");
+
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        Assert.Equal(["user-bob"], room.OverdueAnteUserIds());
+    }
+
+    [Fact]
+    public void TryTopUp_WhenTheRoomIsNotInProgressOrTheAccountIsNotSeated_ReturnsFalse()
+    {
+        Room lobby = new("ABCD");
+        Guid account = Guid.NewGuid();
+        lobby.AddMember("user-alice", "Alice", account);
+        Room started = CreateStartedRoomWithAccounts(out _, out _, new FakeTimeProvider());
+
+        Assert.False(lobby.TryTopUp(account, "stripe:cs_1", 100));
+        Assert.False(started.TryTopUp(Guid.NewGuid(), "stripe:cs_2", 100));
+    }
+
+    [Fact]
+    public void TryTopUp_AddsChipsOnceForTheSamePurchase()
+    {
+        Room room = CreateStartedRoomWithAccounts(out Guid aliceAccount, out _, new FakeTimeProvider());
+        int before = room.FindMember("user-alice")!.Player.ChipCount;
+
+        Assert.True(room.TryTopUp(aliceAccount, "stripe:cs_1", 100));
+        Assert.True(room.TryTopUp(aliceAccount, "stripe:cs_1", 100));
+
+        Assert.Equal(before + 100, room.FindMember("user-alice")!.Player.ChipCount);
+    }
+
+    [Fact]
+    public void TryTopUp_AfterTheWalletsSettled_ReturnsFalseSoTheChipsGoToTheWalletInstead()
+    {
+        Room room = CreateStartedRoomWithAccounts(out Guid aliceAccount, out _, new FakeTimeProvider());
+        room.SettleWallets(force: true);
+        int before = room.FindMember("user-alice")!.Player.ChipCount;
+
+        Assert.False(room.TryTopUp(aliceAccount, "stripe:cs_1", 100));
+        Assert.Equal(before, room.FindMember("user-alice")!.Player.ChipCount);
+    }
+
+    [Fact]
     public void AnteSecondsRemaining_CountsDownFromTheGateDeadlineAndIsNullOtherwise()
     {
         FakeTimeProvider time = new();
@@ -601,6 +670,25 @@ public class RoomTests
         Assert.Equal(250, room.FindMember("c0")!.Player.ChipCount);
         Assert.Equal(30, room.FindMember("c1")!.Player.ChipCount);
         Assert.Equal(Game.StartingChips, room.FindMember("c2")!.Player.ChipCount);
+    }
+
+    private static Room CreateStartedRoomWithAccounts(out Guid aliceAccount, out Guid bobAccount, TimeProvider time)
+    {
+        aliceAccount = Guid.NewGuid();
+        bobAccount = Guid.NewGuid();
+        Room room = new("ABCD", new Random(1), time, TimeSpan.Zero, TimeSpan.Zero);
+        room.AddMember("user-alice", "Alice", aliceAccount);
+        room.AddMember("user-bob", "Bob", bobAccount);
+        room.SetReady("user-alice", true);
+        room.SetReady("user-bob", true);
+        room.StartGame();
+        return room;
+    }
+
+    private static void DrainChips(Room room, string userId)
+    {
+        Player player = room.FindMember(userId)!.Player;
+        player.TryRemoveChips(player.ChipCount);
     }
 
     private static void AddReadyMember(Room room, string userId, string name)

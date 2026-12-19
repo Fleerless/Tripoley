@@ -7,6 +7,7 @@ public sealed class TripoleyDbContext(DbContextOptions<TripoleyDbContext> option
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountStats> AccountStats => Set<AccountStats>();
     public DbSet<AccountAchievement> AccountAchievements => Set<AccountAchievement>();
+    public DbSet<ChipPurchase> ChipPurchases => Set<ChipPurchase>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +46,21 @@ public sealed class TripoleyDbContext(DbContextOptions<TripoleyDbContext> option
             achievement.Property(a => a.Type).HasConversion<string>().HasMaxLength(40);
             achievement.HasOne<Account>().WithMany().HasForeignKey(a => a.AccountId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ChipPurchase>(purchase =>
+        {
+            purchase.HasKey(p => p.Id);
+            purchase.Property(p => p.Provider).HasMaxLength(20).IsRequired();
+            purchase.Property(p => p.ProviderTransactionId).HasMaxLength(255).IsRequired();
+            purchase.Property(p => p.Sku).HasMaxLength(40).IsRequired();
+            purchase.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+            purchase.HasIndex(p => new { p.Provider, p.ProviderTransactionId }).IsUnique();
+            purchase.HasIndex(p => p.AccountId);
+            purchase.HasOne<Account>().WithMany().HasForeignKey(p => p.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+            purchase.ToTable(table =>
+                table.HasCheckConstraint("ck_chip_purchases_positive", "\"Chips\" > 0 AND \"AmountCents\" > 0"));
         });
     }
 }
