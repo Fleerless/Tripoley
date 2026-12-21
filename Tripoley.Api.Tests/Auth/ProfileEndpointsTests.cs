@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -38,6 +40,9 @@ public sealed class ProfileEndpointsTests : IDisposable
             });
         }
     }
+
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     private readonly FakeAccounts _accounts = new();
     private readonly Factory _factory;
@@ -92,7 +97,7 @@ public sealed class ProfileEndpointsTests : IDisposable
     {
         await SignInAs("grace");
 
-        var profile = await _client.GetFromJsonAsync<ProfileResponse>("/me/profile");
+        var profile = await _client.GetFromJsonAsync<ProfileResponse>("/me/profile", JsonOptions);
 
         Assert.Equal("grace", profile!.Username);
         Assert.Equal("grace@example.com", profile.Email);
