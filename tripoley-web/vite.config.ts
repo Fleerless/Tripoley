@@ -14,6 +14,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       include: [
         "src/lib/**",
+        "src/ads/**",
         "src/components/**",
         "src/useIsMobile.ts",
         "src/useGame.ts",
