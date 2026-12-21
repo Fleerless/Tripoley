@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Tripoley.Api.Billing;
 using Tripoley.Api.Hubs;
@@ -19,7 +20,7 @@ public sealed class ChipPurchaseFulfillerTests
         _purchases.TryRecordAsync(Arg.Any<ChipPurchase>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var hub = Substitute.For<IHubContext<GameHub>>();
         hub.Clients.Returns(Substitute.For<IHubClients>());
-        _fulfiller = new ChipPurchaseFulfiller(_purchases, _registry, hub);
+        _fulfiller = new ChipPurchaseFulfiller(_purchases, _registry, hub, NullLogger<ChipPurchaseFulfiller>.Instance);
     }
 
     private PaidPurchase Paid(string transactionId = "cs_1") =>

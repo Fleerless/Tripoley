@@ -144,6 +144,18 @@ public sealed class BillingEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task Webhook_WithNoSignatureHeader_IsABadRequest()
+    {
+        var content = new StringContent(PaidSessionEvent("cs_1", _accountId, "chips_100"), Encoding.UTF8, "application/json");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/billing/webhook") { Content = content };
+
+        var response = await Client().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_purchases.Recorded);
+    }
+
+    [Fact]
     public async Task Webhook_ForAPaidSession_CreditsTheWalletOnceEvenWhenDeliveredTwice()
     {
         var client = Client();

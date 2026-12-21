@@ -38,16 +38,26 @@ public static class BillingEndpoints
         using (var reader = new StreamReader(request.Body))
             body = await reader.ReadToEndAsync(cancellationToken);
 
+        string? signature = request.Headers["Stripe-Signature"];
+        if (string.IsNullOrEmpty(signature))
+        {
+            logger.LogWarning("Rejected Stripe webhook: missing Stripe-Signature header.");
+            return Results.BadRequest();
+        }
+
         Event stripeEvent;
         try
         {
-            stripeEvent = EventUtility.ConstructEvent(body, request.Headers["Stripe-Signature"],
+            stripeEvent = EventUtility.ConstructEvent(body, signature,
                 options.Value.WebhookSecret, throwOnApiVersionMismatch: false);
         }
-        catch (StripeException)
+        catch (StripeException exception)
         {
+            logger.LogWarning(exception, "Rejected Stripe webhook: signature verification failed. Check Stripe__WebhookSecret matches the endpoint.");
             return Results.BadRequest();
         }
+
+        logger.LogInformation("Received Stripe webhook {EventType} {EventId}.", stripeEvent.Type, stripeEvent.Id);
 
         if (stripeEvent.Type is not (EventTypes.CheckoutSessionCompleted or EventTypes.CheckoutSessionAsyncPaymentSucceeded)
             || stripeEvent.Data.Object is not Session session
@@ -63,13 +73,23 @@ public static class BillingEndpoints
             return Results.Ok();
         }
 
-        await fulfiller.FulfillAsync(new PaidPurchase(
-            accountId,
-            pack,
-            StripeProvider,
-            session.Id,
-            (int)(session.AmountTotal ?? pack.PriceCents),
-            session.Currency ?? pack.Currency), cancellationToken);
+        try
+        {
+            await fulfiller.FulfillAsync(new PaidPurchase(
+                accountId,
+                pack,
+                StripeProvider,
+                session.Id,
+                (int)(session.AmountTotal ?? pack.PriceCents),
+                session.Currency ?? pack.Currency), cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception,
+                "Failed to fulfil Stripe session {SessionId} for account {AccountId}; returning 500 so Stripe retries.",
+                session.Id, accountId);
+            throw;
+        }
         return Results.Ok();
     }
 }
