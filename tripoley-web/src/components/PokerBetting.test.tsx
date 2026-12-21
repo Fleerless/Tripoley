@@ -34,6 +34,7 @@ describe("PokerBetting", () => {
         myChips={95}
         legalActions={[]}
         onAction={vi.fn()}
+        onRefill={vi.fn()}
       />,
     );
 
@@ -51,6 +52,7 @@ describe("PokerBetting", () => {
         myChips={100}
         legalActions={["Check", "Bet", "Fold"]}
         onAction={onAction}
+        onRefill={vi.fn()}
       />,
     );
 
@@ -81,10 +83,52 @@ describe("PokerBetting", () => {
         myChips={100}
         legalActions={["Call", "Raise", "Fold"]}
         onAction={onAction}
+        onRefill={vi.fn()}
       />,
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Call 5" }));
     expect(onAction).toHaveBeenCalledWith("Call", 0);
+  });
+
+  it("offers a refill when the viewer cannot afford to call", async () => {
+    const onRefill = vi.fn();
+    const facing = poker({
+      currentBet: 5,
+      seats: [
+        { seatIndex: 0, committed: 5, folded: false, hasSelected: true },
+        { seatIndex: 1, committed: 0, folded: false, hasSelected: true },
+      ],
+    });
+    render(
+      <PokerBetting
+        poker={facing}
+        tableSeats={tableSeats}
+        mySeatIndex={1}
+        myChips={3}
+        legalActions={["Fold"]}
+        onAction={vi.fn()}
+        onRefill={onRefill}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Refill" }));
+    expect(onRefill).toHaveBeenCalledOnce();
+  });
+
+  it("hides the refill button when the viewer can call", () => {
+    render(
+      <PokerBetting
+        poker={poker()}
+        tableSeats={tableSeats}
+        mySeatIndex={1}
+        myChips={5}
+        legalActions={["Call", "Fold"]}
+        onAction={vi.fn()}
+        onRefill={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Refill" })).not.toBeInTheDocument();
   });
 });

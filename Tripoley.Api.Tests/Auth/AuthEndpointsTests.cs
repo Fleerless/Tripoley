@@ -23,36 +23,6 @@ public sealed class AuthEndpointsTests : IDisposable
             Task.FromResult(idToken == "bad" ? null : Identity);
     }
 
-    private sealed class FakeAccounts : IAccountRepository
-    {
-        private readonly List<Account> _store = [];
-
-        public Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_store.FirstOrDefault(a => a.GoogleSubject == googleSubject));
-
-        public Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_store.FirstOrDefault(a => a.Id == id));
-
-        public Task<Account> CreateAsync(string googleSubject, string username, string? email, CancellationToken cancellationToken = default)
-        {
-            if (_store.Any(a => string.Equals(a.Username, username, StringComparison.OrdinalIgnoreCase)))
-                throw new DbUpdateException("duplicate username");
-
-            var account = new Account
-            {
-                GoogleSubject = googleSubject,
-                Username = username,
-                Email = email,
-                ChipBalance = Account.StartingChips,
-            };
-            _store.Add(account);
-            return Task.FromResult(account);
-        }
-
-        public Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum, CancellationToken cancellationToken = default) => Task.FromResult(new WithdrawAllResult(BuyInResult.Success, new Dictionary<Guid, int>()));
-        public Task CreditAsync(Guid id, int amount, CancellationToken cancellationToken = default) => Task.CompletedTask;
-    }
-
     private sealed class Factory(FakeGoogle google, FakeAccounts accounts) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -127,6 +97,17 @@ public sealed class AuthEndpointsTests : IDisposable
         var body = await response.Content.ReadFromJsonAsync<GoogleAuthResponse>();
         Assert.False(body!.NeedsUsername);
         Assert.False(string.IsNullOrWhiteSpace(body.Token));
+    }
+
+    [Fact]
+    public async Task Google_WithAnExistingAccount_SyncsTheLatestGoogleEmail()
+    {
+        _google.Identity = new GoogleIdentity("google-sub-7", "new@example.com", "Ada");
+        var account = await _accounts.CreateAsync("google-sub-7", "ada7", "old@example.com");
+
+        await _client.PostAsJsonAsync("/auth/google", new GoogleRequest("good"));
+
+        Assert.Equal("new@example.com", (await _accounts.GetAsync(account.Id))!.Email);
     }
 
     [Fact]

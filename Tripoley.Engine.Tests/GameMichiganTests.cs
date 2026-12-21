@@ -47,6 +47,32 @@ public class GameMichiganTests
         Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
     }
     [Fact]
+    public void TryPlayCard_WhenPlayerGoesOut_RecordsTheRoundWinner_AndAStoppedRoundRecordsNone()
+    {
+        Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
+        Game won = CreateDealtGame(players);
+        ReplaceHands(won, [new Card(Suit.Hearts, Rank.Two)], [new Card(Suit.Clubs, Rank.Two)]);
+        EnterMichigan(won, firstLeaderIndex: 0);
+        won.DrainOutcomes();
+
+        won.TryPlayCard(0, new Card(Suit.Hearts, Rank.Two));
+
+        Assert.Equal(new MichiganRoundWon(0), Assert.Single(won.DrainOutcomes()));
+
+        Game stopped = CreateDealtGame([new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")]);
+        ReplaceHands(
+            stopped,
+            [new Card(Suit.Hearts, Rank.Two), new Card(Suit.Hearts, Rank.Six)],
+            [new Card(Suit.Hearts, Rank.Five)]);
+        EnterMichigan(stopped, firstLeaderIndex: 0);
+        stopped.DrainOutcomes();
+
+        stopped.TryPlayCard(0, new Card(Suit.Hearts, Rank.Two));
+
+        Assert.Empty(stopped.DrainOutcomes());
+    }
+
+    [Fact]
     public void TryPlayCard_WhenNoOneCanLeadAfterStop_EveryonePaysPerCardIntoKitty()
     {
         Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];

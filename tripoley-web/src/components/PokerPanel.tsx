@@ -4,7 +4,7 @@ import { PokerBetting } from "./PokerBetting";
 import { PokerSelection } from "./PokerSelection";
 import { PokerShowdown } from "./PokerShowdown";
 
-export function PokerPanel({ game }: { game: Game }) {
+export function PokerPanel({ game, onRefill }: { game: Game; onRefill: () => void }) {
   const gs = game.gameState;
   const { showdown, confirmed, confirm } = usePokerShowdown(gs ?? null, game.confirmPokerResult);
 
@@ -35,6 +35,7 @@ export function PokerPanel({ game }: { game: Game }) {
         myChips={myChips}
         legalActions={game.hand?.legalPokerActions ?? []}
         onAction={game.pokerAction}
+        onRefill={onRefill}
       />
     );
   }

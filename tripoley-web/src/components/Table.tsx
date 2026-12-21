@@ -2,6 +2,7 @@ import { AnimatePresence, LayoutGroup } from "motion/react";
 import type { Game } from "../useGame";
 import { orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
 import { useIsMobile } from "../useIsMobile";
+import { refillReason, useRefillPrompt } from "../useRefillPrompt";
 import { useMuted, useShuffleSound, useTurnSound } from "../sound";
 import { AntePanel } from "./AntePanel";
 import { CenterPile } from "./CenterPile";
@@ -10,6 +11,7 @@ import { HandDock } from "./HandDock";
 import { HeartsReveal } from "./HeartsReveal";
 import { PokerPanel } from "./PokerPanel";
 import { Pools } from "./Pools";
+import { RefillDialog } from "./RefillDialog";
 import { Seat } from "./Seat";
 import { SeatChip } from "./SeatChip";
 import { TurnBanner } from "./TurnBanner";
@@ -31,6 +33,9 @@ export function Table({ game }: { game: Game }) {
       gs?.poker?.phase === "Betting" &&
       gs.poker.currentActorSeatIndex === mySeatIndex);
   useTurnSound(isMyTurn, muted);
+
+  const refill = useRefillPrompt(refillReason(gs ?? null, mySeatIndex, game.hand?.legalPokerActions ?? []));
+  const refillDialog = refill.open ? <RefillDialog onClose={refill.close} /> : null;
 
   const muteButton = (
     <button
@@ -62,8 +67,8 @@ export function Table({ game }: { game: Game }) {
           <div className="mobile-center">
             <Pools pools={gs?.pools ?? []} className="board-mobile" />
             <CenterPile card={gs?.lastPlayedCard ?? null} />
-            <PokerPanel game={game} />
-            <AntePanel game={game} />
+            <PokerPanel game={game} onRefill={refill.show} />
+            <AntePanel game={game} onRefill={refill.show} />
             <AnimatePresence>
               {gs?.phase === "DealComplete" && (
                 <DealAnimation seats={gs.seats} mySeatIndex={mySeatIndex} variant="mobile" />
@@ -91,6 +96,7 @@ export function Table({ game }: { game: Game }) {
             legalPlays={game.hand?.legalPlays ?? []}
             onPlay={game.playCard}
           />
+          {refillDialog}
         </div>
       </LayoutGroup>
     );
@@ -104,8 +110,8 @@ export function Table({ game }: { game: Game }) {
         {muteButton}
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
-        <PokerPanel game={game} />
-        <AntePanel game={game} />
+        <PokerPanel game={game} onRefill={refill.show} />
+        <AntePanel game={game} onRefill={refill.show} />
         <TurnBanner show={isMichiganTurn} />
 
         {ordered.map((seat, i) => {
@@ -137,6 +143,7 @@ export function Table({ game }: { game: Game }) {
             />
           )}
         </AnimatePresence>
+        {refillDialog}
       </div>
     </LayoutGroup>
   );

@@ -9,10 +9,12 @@ export function Landing({
   game,
   identity,
   onSignOut,
+  onOpenProfile,
 }: {
   game: Game;
   identity: Identity;
   onSignOut: () => void;
+  onOpenProfile: () => void;
 }) {
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState(false);
@@ -44,10 +46,20 @@ export function Landing({
             playing as <strong>{name}</strong>
             {identity.isGuest && " (guest)"}
           </span>
-          <button className="link-btn" onClick={onSignOut}>
-            sign out
-          </button>
+          <span>
+            {!identity.isGuest && (
+              <button className="link-btn" onClick={onOpenProfile}>
+                profile
+              </button>
+            )}
+            <button className="link-btn" onClick={onSignOut}>
+              sign out
+            </button>
+          </span>
         </div>
+        {identity.isGuest && (
+          <p className="muted">Sign in with Google to keep your stats, achievements and profile.</p>
+        )}
 
         <div className="create-room">
           <div className="stakes">

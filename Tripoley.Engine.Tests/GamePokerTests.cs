@@ -157,6 +157,90 @@ public class GamePokerTests
         Assert.Equal(1, game.CurrentMichiganRound!.CurrentLeaderIndex);
     }
 
+    [Fact]
+    public void Poker_ContestedShowdown_RecordsTheWinnersHandCategoryAndOpponentsBeaten()
+    {
+        string[] hands = ["Ks Kd 2c 7c 9c", "2d 5s 6s 9s Jd"];
+        Game game = EnterPoker(CreatePlayers(2), hands);
+        SelectAll(game, hands);
+        int pot = game.Pools.Pot.ChipCount;
+
+        game.TryPokerAction(1, PokerActionType.Check);
+        game.TryPokerAction(0, PokerActionType.Check);
+
+        PokerRoundResolved resolved = Assert.IsType<PokerRoundResolved>(Assert.Single(game.DrainOutcomes().OfType<PokerRoundResolved>()));
+        PokerSeatResult winner = Assert.Single(resolved.Winners);
+        Assert.Equal([0, 1], resolved.DealtInSeats);
+        Assert.Equal(0, winner.SeatIndex);
+        Assert.Equal(PokerCategory.Pair, winner.Category);
+        Assert.Equal(pot, winner.ChipsWon);
+        Assert.Equal(1, winner.OpponentsBeaten);
+    }
+
+    [Fact]
+    public void Poker_SplitPot_RecordsEachWinnerWithoutBeatingTheOther()
+    {
+        string[] hands = ["2c 3c 4c 5c 7c", "2d 3d 4d 5d 7d"];
+        Game game = EnterPoker(CreatePlayers(2), hands);
+        SelectAll(game, hands);
+
+        game.TryPokerAction(1, PokerActionType.Check);
+        game.TryPokerAction(0, PokerActionType.Check);
+
+        PokerRoundResolved resolved = Assert.Single(game.DrainOutcomes().OfType<PokerRoundResolved>());
+        Assert.Equal(2, resolved.Winners.Count);
+        Assert.All(resolved.Winners, winner => Assert.Equal(0, winner.OpponentsBeaten));
+    }
+
+    [Fact]
+    public void Poker_WhenEveryoneFolds_RecordsAnUncontestedWinWithNoHandCategory()
+    {
+        string[] hands = ["2c 3c 4c 5c 6c", "2d 3d 4d 5d 6d"];
+        Game game = EnterPoker(CreatePlayers(2), hands);
+        SelectAll(game, hands);
+        int pot = game.Pools.Pot.ChipCount;
+
+        game.TryPokerAction(1, PokerActionType.Fold);
+
+        PokerRoundResolved resolved = Assert.Single(game.DrainOutcomes().OfType<PokerRoundResolved>());
+        PokerSeatResult winner = Assert.Single(resolved.Winners);
+        Assert.Equal(0, winner.SeatIndex);
+        Assert.Equal(pot, winner.ChipsWon);
+        Assert.Null(winner.Category);
+        Assert.Equal(0, winner.OpponentsBeaten);
+    }
+
+    [Fact]
+    public void Abandon_DuringSelectionWhileTheSoleContenderHasNotSelected_AwardsThePotWithoutEvaluatingAHand()
+    {
+        Player[] players =
+        [
+            new Player(chipCount: 100, name: "Player 1"),
+            new Player(chipCount: 100, name: "Player 2"),
+            new Player(chipCount: 0, name: "Broke"),
+        ];
+        Game game = EnterPoker(players, ["2c 3c 4c 5c 6c", "2d 3d 4d 5d 6d"]);
+        int chipsBefore = players[0].ChipCount;
+
+        game.Abandon(players[1].Id);
+
+        PokerRoundResolved resolved = Assert.Single(game.DrainOutcomes().OfType<PokerRoundResolved>());
+        PokerSeatResult winner = Assert.Single(resolved.Winners);
+        Assert.Equal(0, winner.SeatIndex);
+        Assert.Equal(players[0].ChipCount - chipsBefore, winner.ChipsWon);
+        Assert.Null(winner.Category);
+    }
+
+    [Fact]
+    public void DrainOutcomes_ReturnsRecordedOutcomesOnceAndThenIsEmpty()
+    {
+        Game game = CreateDealtGame(CreatePlayers(2));
+        game.StartHeartsPhase();
+
+        Assert.Single(game.DrainOutcomes());
+        Assert.Empty(game.DrainOutcomes());
+    }
+
     private static Game EnterPoker(Player[] players, string[] handsBySeat)
     {
         Game game = CreateDealtGame(players);

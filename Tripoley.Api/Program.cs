@@ -10,10 +10,13 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Tripoley.Api.Auth;
+using Tripoley.Api.Billing;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
+using Tripoley.Api.Profile;
 using Tripoley.Api.Rooms;
+using Tripoley.Api.Stats;
 using Tripoley.Data;
 using Tripoley.Engine;
 
@@ -24,12 +27,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSignalR()
     .AddJsonProtocol(options =>
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<TripoleyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Tripoley"),
         npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddScoped<IAccountRepository, EfAccountRepository>();
+builder.Services.AddScoped<IAccountStatsRepository, EfAccountStatsRepository>();
+builder.Services.AddScoped<IChipPurchaseRepository, EfChipPurchaseRepository>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TripoleyDbContext>("database", tags: ["ready"]);
@@ -41,6 +48,8 @@ builder.Services.Configure<HealthCheckServiceOptions>(options =>
         registration.Timeout = TimeSpan.FromSeconds(5);
 });
 
+builder.Services.AddSingleton<OutcomeChannel>();
+builder.Services.AddHostedService<StatsRecorder>();
 builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddSingleton<WalletSettlementService>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
@@ -64,6 +73,10 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddOptions<GoogleOptions>().Bind(builder.Configuration.GetSection(GoogleOptions.SectionName));
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
+
+builder.Services.AddOptions<StripeOptions>().Bind(builder.Configuration.GetSection(StripeOptions.SectionName));
+builder.Services.AddSingleton<IStripeCheckoutGateway, StripeCheckoutGateway>();
+builder.Services.AddScoped<ChipPurchaseFulfiller>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -167,6 +180,9 @@ app.MapPost("/auth/google", async (GoogleRequest request, IGoogleTokenValidator 
     var account = await accounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
     if (account is null) return Results.Ok(new GoogleAuthResponse(NeedsUsername: true, Token: null));
 
+    if (identity.Email is not null && identity.Email != account.Email)
+        await accounts.UpdateEmailAsync(account.Id, identity.Email, cancellationToken);
+
     var token = issuer.Issue(account.Id.ToString(), account.Username, isGuest: false);
     return Results.Ok(new GoogleAuthResponse(NeedsUsername: false, Token: token));
 }).RequireRateLimiting(SessionMintPolicy);
@@ -210,6 +226,9 @@ app.MapGet("/me", async (ClaimsPrincipal user, IAccountRepository accounts, Canc
 
     return Results.Ok(new MeResponse(displayName, Game.StartingChips, IsGuest: true));
 }).RequireAuthorization();
+
+app.MapProfileEndpoints(SessionMintPolicy);
+app.MapBillingEndpoints(SessionMintPolicy);
 
 app.MapHub<GameHub>(GameHubPath);
 

@@ -10,7 +10,7 @@ A multiplayer, server-authoritative web version of the classic card game **Tripo
 
 **Live demo: [tripoley.jeffreyfleer.com](https://tripoley.jeffreyfleer.com)**
 
-Players share one board over a real-time connection and compete across a round of Michigan Rummy. The server owns every rule: clients send *intents* ("play this card", "claim this seat"), and the engine decides what is legal. Each player is only ever sent their own hand, so the hidden information that makes the game work cannot be read off the wire.
+Players share one board over a real-time connection and play a full Tripoley deal in three phases in sequence: Hearts, Poker, and Michigan Rummy. The server owns every rule: clients send *intents* ("play this card", "claim this seat"), and the engine decides what is legal. Each player is only ever sent their own hand, so the hidden information that makes the game work cannot be read off the wire.
 
 ## Screenshots
 
@@ -146,17 +146,17 @@ docker build -t tripoley-api .
 
 ## Game rules
 
-Gameplay follows the standard Tripoli / Tripoley rules published by Pagat: <https://www.pagat.com/stops/3in1.html>. The current release implements the Michigan Rummy phase end to end. The engine already models all three phases (Hearts and Poker) structurally; those phases are next on the roadmap.
+Gameplay follows the standard Tripoli / Tripoley rules published by Pagat: <https://www.pagat.com/stops/3in1.html>. A full deal is played in three phases in sequence — Hearts, Poker, and Michigan Rummy — and the engine implements all three end to end.
 
 ## Roadmap
 
-- [x] Game engine with a tested Michigan Rummy ruleset
+- [x] Game engine with a tested three-phase ruleset (Hearts, Poker, Michigan Rummy)
 - [x] SignalR API with lobby, rooms, hidden hands, and reconnect
 - [x] React client with an original 80s mat design
 - [x] CI with a coverage gate, and deployment to AWS
 - [x] Accounts (Google sign-in), a persistent chip wallet, and PostgreSQL via EF Core
 - [x] Optional bot opponent
-- [ ] Hearts and Poker phases
+- [ ] Player profiles, achievements, and chip purchases
 - [ ] Persistence for match history and leaderboards
 
 ## License

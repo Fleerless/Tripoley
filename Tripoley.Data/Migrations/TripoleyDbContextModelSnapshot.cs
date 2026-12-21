@@ -29,6 +29,10 @@ namespace Tripoley.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AvatarKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<int>("ChipBalance")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -63,6 +67,126 @@ namespace Tripoley.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_accounts_chip_balance_non_negative", "\"ChipBalance\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Tripoley.Data.AccountAchievement", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AccountId", "Type");
+
+                    b.ToTable("AccountAchievements");
+                });
+
+            modelBuilder.Entity("Tripoley.Data.AccountStats", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("GamesPlayed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MichiganRoundsWon")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PokerHandsPlayed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PokerHandsWon")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AccountStats", t =>
+                        {
+                            t.HasCheckConstraint("ck_account_stats_non_negative", "\"GamesPlayed\" >= 0 AND \"PokerHandsPlayed\" >= 0 AND \"PokerHandsWon\" >= 0 AND \"MichiganRoundsWon\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tripoley.Data.ChipPurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AmountCents")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Chips")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ProviderTransactionId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Provider", "ProviderTransactionId")
+                        .IsUnique();
+
+                    b.ToTable("ChipPurchases", t =>
+                        {
+                            t.HasCheckConstraint("ck_chip_purchases_positive", "\"Chips\" > 0 AND \"AmountCents\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tripoley.Data.AccountAchievement", b =>
+                {
+                    b.HasOne("Tripoley.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tripoley.Data.AccountStats", b =>
+                {
+                    b.HasOne("Tripoley.Data.Account", null)
+                        .WithOne()
+                        .HasForeignKey("Tripoley.Data.AccountStats", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tripoley.Data.ChipPurchase", b =>
+                {
+                    b.HasOne("Tripoley.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
