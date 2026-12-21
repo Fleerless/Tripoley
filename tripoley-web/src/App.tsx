@@ -1,13 +1,18 @@
 import type { Identity } from "./api/session";
+import { useState } from "react";
 import { useGame } from "./useGame";
 import { useSession } from "./useSession";
 import { Welcome } from "./components/Welcome";
 import { Landing } from "./components/Landing";
 import { Lobby } from "./components/Lobby";
+import { Profile } from "./components/Profile";
 import { Table } from "./components/Table";
+
+type View = "home" | "profile";
 
 export default function App() {
   const { identity, refresh, signOut } = useSession();
+  const [view, setView] = useState<View>("home");
 
   if (!identity) {
     return (
@@ -18,10 +23,34 @@ export default function App() {
     );
   }
 
-  return <GameShell identity={identity} onSignOut={signOut} />;
+  return (
+    <GameShell
+      key={identity.displayName}
+      identity={identity}
+      view={view}
+      onViewChange={setView}
+      onSignOut={() => {
+        setView("home");
+        signOut();
+      }}
+      onSessionChanged={refresh}
+    />
+  );
 }
 
-function GameShell({ identity, onSignOut }: { identity: Identity; onSignOut: () => void }) {
+function GameShell({
+  identity,
+  view,
+  onViewChange,
+  onSignOut,
+  onSessionChanged,
+}: {
+  identity: Identity;
+  view: View;
+  onViewChange: (view: View) => void;
+  onSignOut: () => void;
+  onSessionChanged: () => void;
+}) {
   const game = useGame();
   const next = game.gameState?.nextCard ?? null;
 
@@ -34,7 +63,16 @@ function GameShell({ identity, onSignOut }: { identity: Identity; onSignOut: () 
     return (
       <div className="app">
         <div className="sign">Tripoley</div>
-        <Landing game={game} identity={identity} onSignOut={onSignOut} />
+        {view === "profile" ? (
+          <Profile onBack={() => onViewChange("home")} onSessionChanged={onSessionChanged} />
+        ) : (
+          <Landing
+            game={game}
+            identity={identity}
+            onSignOut={onSignOut}
+            onOpenProfile={() => onViewChange("profile")}
+          />
+        )}
       </div>
     );
   }
