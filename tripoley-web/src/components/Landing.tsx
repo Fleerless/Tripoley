@@ -52,6 +52,9 @@ export function Landing({
                 profile
               </button>
             )}
+            <a className="link-btn" href="/how-to-play.html">
+              how to play
+            </a>
             <button className="link-btn" onClick={onSignOut}>
               sign out
             </button>
@@ -121,10 +124,6 @@ export function Landing({
           ))}
         </div>
       </div>
-
-      <a className="link-btn" href="/how-to-play.html">
-        how to play
-      </a>
 
       <AdSlot placement="landing" />
     </div>
