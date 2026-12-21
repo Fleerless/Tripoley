@@ -126,6 +126,10 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
         )}
 
         {error && <span className="field-error">{error}</span>}
+
+        <a className="link-btn" href="/how-to-play.html">
+          new to Tripoley? how to play
+        </a>
       </div>
     </div>
   );
