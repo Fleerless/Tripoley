@@ -18,7 +18,7 @@ public static class ProfileEndpoints
     private static async Task<IResult> GetProfile(ClaimsPrincipal user, IAccountStatsRepository stats,
         CancellationToken cancellationToken)
     {
-        if (!TryGetAccountId(user, out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (!user.TryGetAccountId(out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
         AccountProfile? profile = await stats.GetProfileAsync(accountId, cancellationToken);
         return profile is null ? Results.NotFound() : Results.Ok(ToResponse(profile));
@@ -28,7 +28,7 @@ public static class ProfileEndpoints
         IAccountRepository accounts, IRoomRegistry registry, SessionTokenIssuer issuer,
         CancellationToken cancellationToken)
     {
-        if (!TryGetAccountId(user, out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (!user.TryGetAccountId(out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
         if (!UsernameRules.TryNormalize(request.Username, out string username, out string error))
             return Results.BadRequest(new { error });
@@ -50,13 +50,6 @@ public static class ProfileEndpoints
         }
 
         return Results.Ok(new SessionResponse(issuer.Issue(accountId.ToString(), username, isGuest: false)));
-    }
-
-    private static bool TryGetAccountId(ClaimsPrincipal user, out Guid accountId)
-    {
-        accountId = Guid.Empty;
-        return user.FindFirstValue(SessionClaims.AccountType) == SessionClaims.Account
-            && Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out accountId);
     }
 
     private static ProfileResponse ToResponse(AccountProfile profile)

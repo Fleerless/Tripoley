@@ -8,6 +8,7 @@ export interface ProfileState {
   saveError: string | null;
   saving: boolean;
   save: (username: string, avatarKey: string | null) => Promise<boolean>;
+  reload: () => Promise<void>;
 }
 
 export function useProfile(onSessionChanged: () => void): ProfileState {
@@ -49,5 +50,13 @@ export function useProfile(onSessionChanged: () => void): ProfileState {
     [onSessionChanged],
   );
 
-  return { profile, loadError, saveError, saving, save };
+  const reload = useCallback(async () => {
+    try {
+      setProfile(await fetchProfile());
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  return { profile, loadError, saveError, saving, save, reload };
 }

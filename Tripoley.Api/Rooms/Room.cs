@@ -33,6 +33,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private const double DefaultBotAggression = 0.5;
     private bool _startInitiated;
     private bool _walletSettled;
+    private readonly HashSet<string> _appliedPurchases = [];
     private WalletSettlement? _pendingLeaverRefund;
 
     public event Action<string>? MemberAdded;
@@ -225,6 +226,22 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
+    public bool TryTopUp(Guid accountId, string purchaseId, int chips)
+    {
+        lock (_lock)
+        {
+            if (_appliedPurchases.Contains(purchaseId)) return true;
+            if (State != RoomState.InProgress || Game is null || _walletSettled) return false;
+
+            RoomMember? member = WalletMembersNoLock().FirstOrDefault(m => m.AccountId == accountId);
+            if (member is null || Game.IsAbandoned(member.Player.Id)) return false;
+
+            member.Player.AddChips(chips);
+            _appliedPurchases.Add(purchaseId);
+            return true;
+        }
+    }
+
     public IReadOnlyList<WalletSettlement> SettleWallets(bool force = false)
     {
         lock (_lock)
@@ -380,7 +397,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         if (State != RoomState.InProgress || Game is null) return false;
         if (Game.GamePhase != GamePhase.WaitingForDeal) return false;
 
-        Game.OpenAnteGate();
+        Game.OpenAnteGate(WalletMembersNoLock().Select(member => member.Player.Id).ToHashSet());
         AnteBotsNoLock();
         ReconcileAfterAnteNoLock();
 

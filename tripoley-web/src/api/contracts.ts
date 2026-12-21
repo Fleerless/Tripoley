@@ -39,6 +39,14 @@ export interface CardDto {
   rank: Rank;
 }
 
+export interface CheckoutRequest {
+  sku: string;
+}
+
+export interface CheckoutResponse {
+  clientSecret: string;
+}
+
 export interface GameStateView {
   phase: GamePhase;
   roundPhase: RoundPhase | null;

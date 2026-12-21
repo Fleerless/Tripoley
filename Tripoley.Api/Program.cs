@@ -10,6 +10,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Tripoley.Api.Auth;
+using Tripoley.Api.Billing;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
@@ -35,6 +36,7 @@ builder.Services.AddDbContext<TripoleyDbContext>(options =>
         npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddScoped<IAccountRepository, EfAccountRepository>();
 builder.Services.AddScoped<IAccountStatsRepository, EfAccountStatsRepository>();
+builder.Services.AddScoped<IChipPurchaseRepository, EfChipPurchaseRepository>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TripoleyDbContext>("database", tags: ["ready"]);
@@ -71,6 +73,10 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddOptions<GoogleOptions>().Bind(builder.Configuration.GetSection(GoogleOptions.SectionName));
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
+
+builder.Services.AddOptions<StripeOptions>().Bind(builder.Configuration.GetSection(StripeOptions.SectionName));
+builder.Services.AddSingleton<IStripeCheckoutGateway, StripeCheckoutGateway>();
+builder.Services.AddScoped<ChipPurchaseFulfiller>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -222,6 +228,7 @@ app.MapGet("/me", async (ClaimsPrincipal user, IAccountRepository accounts, Canc
 }).RequireAuthorization();
 
 app.MapProfileEndpoints(SessionMintPolicy);
+app.MapBillingEndpoints(SessionMintPolicy);
 
 app.MapHub<GameHub>(GameHubPath);
 

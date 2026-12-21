@@ -61,6 +61,18 @@ export async function googleCompleteUsername(idToken: string, username: string):
   localStorage.setItem(TOKEN_KEY, token);
 }
 
+export async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...init.headers,
+      Authorization: `Bearer ${getToken()}`,
+    },
+  });
+  if (!res.ok) throw await errorFor(res);
+  return res;
+}
+
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",

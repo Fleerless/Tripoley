@@ -63,19 +63,23 @@ public class Game
         DealToEligiblePlayers();
     }
 
-    public void OpenAnteGate()
+    public void OpenAnteGate(IReadOnlySet<Guid>? refillable = null)
     {
         if (GamePhase != GamePhase.WaitingForDeal) return;
 
-        var eligible = EligiblePlayers();
-        if (eligible.Count < MinPlayerCount)
+        var owing = _seatOrder
+            .Select(id => _players[id])
+            .Where(p => !_abandoned.Contains(p.Id)
+                && (p.ChipCount >= Pools.AnteCost || refillable?.Contains(p.Id) == true))
+            .ToList();
+        if (owing.Count < MinPlayerCount)
         {
             GamePhase = GamePhase.GameComplete;
             CurrentDeal = null;
             return;
         }
 
-        _antesOwed = eligible.Select(player => player.Id).ToHashSet();
+        _antesOwed = owing.Select(player => player.Id).ToHashSet();
         GamePhase = GamePhase.AwaitingAntes;
     }
 
@@ -85,8 +89,10 @@ public class Game
     public bool TryAnte(Guid playerId)
     {
         if (GamePhase != GamePhase.AwaitingAntes) return false;
-        if (!_antesOwed.Remove(playerId)) return false;
+        if (!_antesOwed.Contains(playerId)) return false;
+        if (_players[playerId].ChipCount < Pools.AnteCost) return false;
 
+        _antesOwed.Remove(playerId);
         if (_antesOwed.Count == 0) DealToEligiblePlayers();
         return true;
     }

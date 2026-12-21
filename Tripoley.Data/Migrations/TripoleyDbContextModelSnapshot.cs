@@ -111,6 +111,57 @@ namespace Tripoley.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tripoley.Data.ChipPurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AmountCents")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Chips")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ProviderTransactionId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Provider", "ProviderTransactionId")
+                        .IsUnique();
+
+                    b.ToTable("ChipPurchases", t =>
+                        {
+                            t.HasCheckConstraint("ck_chip_purchases_positive", "\"Chips\" > 0 AND \"AmountCents\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Tripoley.Data.AccountAchievement", b =>
                 {
                     b.HasOne("Tripoley.Data.Account", null)
@@ -125,6 +176,15 @@ namespace Tripoley.Data.Migrations
                     b.HasOne("Tripoley.Data.Account", null)
                         .WithOne()
                         .HasForeignKey("Tripoley.Data.AccountStats", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tripoley.Data.ChipPurchase", b =>
+                {
+                    b.HasOne("Tripoley.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
