@@ -1,9 +1,18 @@
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("index.html", import.meta.url)),
+        howToPlay: fileURLToPath(new URL("how-to-play.html", import.meta.url)),
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
@@ -14,6 +23,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       include: [
         "src/lib/**",
+        "src/ads/**",
         "src/components/**",
         "src/useIsMobile.ts",
         "src/useGame.ts",

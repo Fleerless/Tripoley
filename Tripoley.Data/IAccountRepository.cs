@@ -22,4 +22,9 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default);
 
     Task CreditAsync(Guid id, int amount, CancellationToken cancellationToken = default);
+
+    Task<bool> UpdateProfileAsync(Guid id, string username, string? avatarKey,
+        CancellationToken cancellationToken = default);
+
+    Task UpdateEmailAsync(Guid id, string? email, CancellationToken cancellationToken = default);
 }

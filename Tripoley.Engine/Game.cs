@@ -33,6 +33,7 @@ public class Game
     public PokerRound? CurrentPokerRound { get; private set; }
     public IReadOnlyList<PokerAward>? CurrentPokerAwards { get; private set; }
     private readonly int _betLimit;
+    private readonly List<GameOutcome> _outcomes = [];
     public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit,
         int anteAmount = DefaultAnteAmount)
     {
@@ -62,19 +63,23 @@ public class Game
         DealToEligiblePlayers();
     }
 
-    public void OpenAnteGate()
+    public void OpenAnteGate(IReadOnlySet<Guid>? refillable = null)
     {
         if (GamePhase != GamePhase.WaitingForDeal) return;
 
-        var eligible = EligiblePlayers();
-        if (eligible.Count < MinPlayerCount)
+        var owing = _seatOrder
+            .Select(id => _players[id])
+            .Where(p => !_abandoned.Contains(p.Id)
+                && (p.ChipCount >= Pools.AnteCost || refillable?.Contains(p.Id) == true))
+            .ToList();
+        if (owing.Count < MinPlayerCount)
         {
             GamePhase = GamePhase.GameComplete;
             CurrentDeal = null;
             return;
         }
 
-        _antesOwed = eligible.Select(player => player.Id).ToHashSet();
+        _antesOwed = owing.Select(player => player.Id).ToHashSet();
         GamePhase = GamePhase.AwaitingAntes;
     }
 
@@ -84,8 +89,10 @@ public class Game
     public bool TryAnte(Guid playerId)
     {
         if (GamePhase != GamePhase.AwaitingAntes) return false;
-        if (!_antesOwed.Remove(playerId)) return false;
+        if (!_antesOwed.Contains(playerId)) return false;
+        if (_players[playerId].ChipCount < Pools.AnteCost) return false;
 
+        _antesOwed.Remove(playerId);
         if (_antesOwed.Count == 0) DealToEligiblePlayers();
         return true;
     }
@@ -127,6 +134,14 @@ public class Game
 
         GamePhase = GamePhase.HeartsInProgress;
         CurrentHeartsAwards = HeartsEvaluator.Settle(CurrentDeal, Pools);
+        _outcomes.Add(new HeartsSettled(CurrentHeartsAwards));
+    }
+
+    public IReadOnlyList<GameOutcome> DrainOutcomes()
+    {
+        GameOutcome[] drained = [.. _outcomes];
+        _outcomes.Clear();
+        return drained;
     }
     public void StartPokerPhase()
     {
@@ -200,24 +215,35 @@ public class Game
     private void SettlePokerRound()
     {
         PokerRound round = CurrentPokerRound!;
-        IReadOnlyDictionary<int, PokerHandRank> contenders = round.Contenders();
+        int[] dealtIn = [.. Enumerable.Range(0, CurrentDeal!.Seats.Count)];
 
-        if (contenders.Count == 1)
+        if (round.ContenderCount == 1)
         {
-            Player soleWinner = CurrentDeal!.Seats[round.WinnerIndex!.Value].Player;
-            Pools.Pot.Award(soleWinner, Pools.Pot.ChipCount);
+            int winnerSeat = round.WinnerIndex!.Value;
+            int potChips = Pools.Pot.ChipCount;
+            Pools.Pot.Award(CurrentDeal.Seats[winnerSeat].Player, potChips);
+            _outcomes.Add(new PokerRoundResolved(dealtIn, [new PokerSeatResult(winnerSeat, potChips, null, 0)]));
             return;
         }
 
+        IReadOnlyDictionary<int, PokerHandRank> contenders = round.Contenders();
         PotDistribution distribution = PotDistributor.Distribute(Pools.Pot.ChipCount, contenders);
         var awards = new List<PokerAward>();
+        var winners = new List<PokerSeatResult>();
         foreach (int seatIndex in contenders.Keys)
         {
             int chips = distribution.Payouts.GetValueOrDefault(seatIndex);
-            if (chips > 0) Pools.Pot.Award(CurrentDeal!.Seats[seatIndex].Player, chips);
+            if (chips > 0)
+            {
+                Pools.Pot.Award(CurrentDeal.Seats[seatIndex].Player, chips);
+                PokerHandRank rank = contenders[seatIndex];
+                int beaten = contenders.Values.Count(other => other.CompareTo(rank) < 0);
+                winners.Add(new PokerSeatResult(seatIndex, chips, rank.Category, beaten));
+            }
             awards.Add(new PokerAward(seatIndex, chips, round.SelectedCards(seatIndex)!));
         }
         CurrentPokerAwards = awards;
+        _outcomes.Add(new PokerRoundResolved(dealtIn, winners));
     }
 
     public void StartMichiganRound()
@@ -239,6 +265,7 @@ public class Game
             var winner = CurrentDeal!.Seats[winnerIndex].Player;
 
             Pools.ClaimChips(ChipPoolType.Kitty, winner);
+            _outcomes.Add(new MichiganRoundWon(winnerIndex));
 
             for (int i = 0; i < CurrentDeal.Seats.Count; i ++)
             {

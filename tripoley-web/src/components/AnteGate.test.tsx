@@ -23,8 +23,10 @@ describe("AnteGate", () => {
         iOwe={true}
         anted={false}
         secondsLeft={null}
+        myChips={100}
         onAnte={onAnte}
         onLeave={onLeave}
+        onRefill={vi.fn()}
       />,
     );
 
@@ -44,8 +46,10 @@ describe("AnteGate", () => {
         iOwe={true}
         anted={true}
         secondsLeft={null}
+        myChips={100}
         onAnte={vi.fn()}
         onLeave={vi.fn()}
+        onRefill={vi.fn()}
       />,
     );
 
@@ -62,8 +66,10 @@ describe("AnteGate", () => {
         iOwe={true}
         anted={false}
         secondsLeft={20}
+        myChips={100}
         onAnte={vi.fn()}
         onLeave={vi.fn()}
+        onRefill={vi.fn()}
       />,
     );
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
@@ -76,10 +82,36 @@ describe("AnteGate", () => {
         iOwe={true}
         anted={false}
         secondsLeft={7}
+        myChips={100}
         onAnte={vi.fn()}
         onLeave={vi.fn()}
+        onRefill={vi.fn()}
       />,
     );
     expect(screen.getByRole("timer")).toHaveTextContent("7s to ante");
+  });
+
+  it("replaces the ante button with a refill prompt when the player is short", async () => {
+    const onRefill = vi.fn();
+    render(
+      <AnteGate
+        gate={gate}
+        tableSeats={tableSeats}
+        mySeatIndex={0}
+        iOwe={true}
+        anted={false}
+        secondsLeft={20}
+        myChips={4}
+        onAnte={vi.fn()}
+        onLeave={vi.fn()}
+        onRefill={onRefill}
+      />,
+    );
+
+    expect(screen.getByText("You need 5 more chips to ante.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ante/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Refill chips" }));
+    expect(onRefill).toHaveBeenCalledOnce();
   });
 });

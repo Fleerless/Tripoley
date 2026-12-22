@@ -12,12 +12,14 @@
     <!-- Pin the patched version over the vulnerable 10.0.2 pulled in transitively. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="PostHog.AspNetCore" Version="2.13.0" />
+    <PackageReference Include="Stripe.net" Version="53.3.0" />
   </ItemGroup>
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>e1513456-2844-4220-a115-6d9c7dd8bfe1</UserSecretsId>
   </PropertyGroup>
 
 </Project>
