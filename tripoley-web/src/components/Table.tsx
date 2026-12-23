@@ -10,6 +10,7 @@ import { CenterPile } from "./CenterPile";
 import { DealAnimation } from "./DealAnimation";
 import { HandDock } from "./HandDock";
 import { HeartsReveal } from "./HeartsReveal";
+import { MichiganRecap } from "./MichiganRecap";
 import { PokerPanel } from "./PokerPanel";
 import { Pools } from "./Pools";
 import { RefillDialog } from "./RefillDialog";
@@ -97,6 +98,9 @@ export function Table({ game }: { game: Game }) {
                   variant="mobile"
                 />
               )}
+              {gs?.phase === "MichiganComplete" && gs.michiganSummary && (
+                <MichiganRecap key="michigan-recap" summary={gs.michiganSummary} seats={gs.seats} />
+              )}
             </AnimatePresence>
           </div>
 
@@ -161,6 +165,9 @@ export function Table({ game }: { game: Game }) {
               mySeatIndex={mySeatIndex}
               variant="mat"
             />
+          )}
+          {gs?.phase === "MichiganComplete" && gs.michiganSummary && (
+            <MichiganRecap key="michigan-recap" summary={gs.michiganSummary} seats={gs.seats} />
           )}
         </AnimatePresence>
         {refillDialog}

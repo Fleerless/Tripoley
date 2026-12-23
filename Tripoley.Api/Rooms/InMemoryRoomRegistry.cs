@@ -6,7 +6,7 @@ using Tripoley.Engine;
 
 
 public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
-    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
+    TimeSpan? dealAnimationDuration = null, TimeSpan? revealDuration = null,
     Random? random = null, OutcomeChannel? outcomes = null) : IRoomRegistry
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
@@ -19,7 +19,7 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
         {
             string code = GenerateCode();
             var room = new Room(code, random: random, timeProvider: _time,
-                dealAnimationDuration: dealAnimationDuration, heartsRevealDuration: heartsRevealDuration,
+                dealAnimationDuration: dealAnimationDuration, revealDuration: revealDuration,
                 anteAmount: anteAmount, betLimit: betLimit);
             room.MemberAdded += userId => _roomByUser[userId] = room;
             if (outcomes is not null) room.OutcomesProduced += outcomes.Publish;

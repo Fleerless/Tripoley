@@ -7,6 +7,7 @@ using Tripoley.Api.Hubs;
 public sealed class DealTransitionSweeper(
     IRoomRegistry registry,
     IHubContext<GameHub> hub,
+    WalletSettlementService settlement,
     TimeProvider time) : BackgroundService
 {
     private static readonly TimeSpan SweepInterval = TimeSpan.FromMilliseconds(500);
@@ -22,8 +23,17 @@ public sealed class DealTransitionSweeper(
                 {
                     bool advanced = false;
                     while (room.AdvanceTransitionIfDue()) advanced = true;
-                    if (advanced)
+                    if (!advanced) continue;
+
+                    if (room.State == RoomState.Completed)
+                    {
+                        await settlement.SettleAsync(room);
+                        await GameBroadcaster.BroadcastProgressAsync(hub.Clients, room);
+                    }
+                    else
+                    {
                         await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room);
+                    }
                 }
             }
         }

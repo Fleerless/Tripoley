@@ -5,7 +5,7 @@ export type AchievementType = "PokerPot25" | "PokerPot50" | "PokerPot100" | "Pok
 
 export type ChipPoolType = "AceOfHearts" | "KingOfHearts" | "QueenOfHearts" | "JackOfHearts" | "TenOfHearts" | "KingQueenOfHearts" | "EightNineTen" | "Kitty" | "Pot";
 
-export type GamePhase = "WaitingForDeal" | "AwaitingAntes" | "DealComplete" | "HeartsInProgress" | "PokerInProgress" | "MichiganRummyInProgress" | "GameComplete";
+export type GamePhase = "WaitingForDeal" | "AwaitingAntes" | "DealComplete" | "HeartsInProgress" | "PokerInProgress" | "MichiganRummyInProgress" | "MichiganComplete" | "GameComplete";
 
 export type PokerActionType = "Check" | "Bet" | "Call" | "Raise" | "Fold";
 
@@ -61,6 +61,7 @@ export interface GameStateView {
   heartsAwards: HeartsAwardView[] | null;
   poker: PokerStateView | null;
   pokerShowdown: PokerShowdownView | null;
+  michiganSummary: MichiganSummaryView | null;
   anteGate: AnteGateView | null;
 }
 
@@ -93,6 +94,17 @@ export interface MeResponse {
   username: string;
   chipBalance: number;
   isGuest: boolean;
+}
+
+export interface MichiganPaymentView {
+  seatIndex: number;
+  chips: number;
+}
+
+export interface MichiganSummaryView {
+  winnerSeatIndex: number | null;
+  chipsWon: number;
+  payments: MichiganPaymentView[];
 }
 
 export interface OpenRoomView {

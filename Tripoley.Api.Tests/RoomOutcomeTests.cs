@@ -10,7 +10,7 @@ public class RoomOutcomeTests
 
     private Room StartedRoom(Guid alice, Guid bob)
     {
-        Room room = new("ROOM01", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ROOM01", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         room.OutcomesProduced += batch => _events.AddRange(batch);
         room.AddMember("user-alice", "Alice", alice);
         room.AddMember("user-bob", "Bob", bob);
