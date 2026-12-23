@@ -110,6 +110,7 @@ button:hover {
 
 input {
   font-family: "Orbitron", sans-serif;
+  font-size: 16px;
   background: #0d2032;
   color: #eef;
   border: 1px solid var(--brass);
@@ -818,7 +819,7 @@ input {
 
   .screen {
     max-width: none;
-    padding-top: 40px;
+    padding-top: 72px;
   }
   .btn-primary,
   .btn-start,
