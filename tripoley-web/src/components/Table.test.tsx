@@ -89,6 +89,37 @@ describe("Table (poker)", () => {
 
     expect(screen.getByText(/Pick five cards/)).toBeInTheDocument();
   });
+
+  it("selects and deselects cards directly in the hand row", async () => {
+    setViewport(false);
+    const game = makeGame();
+    game.gameState = {
+      ...game.gameState!,
+      phase: "PokerInProgress",
+      poker: {
+        phase: "SelectingCards",
+        pot: 2,
+        currentBet: 0,
+        betLimit: 10,
+        currentActorSeatIndex: null,
+        seats: [
+          { seatIndex: 0, committed: 0, folded: false, hasSelected: false },
+          { seatIndex: 1, committed: 0, folded: false, hasSelected: false },
+        ],
+      },
+      pokerShowdown: null,
+    } as GameStateView;
+    game.hand = { seatIndex: 1, hand: myHand, legalPlays: [], pokerSelection: null, legalPokerActions: [] } as SelfView;
+
+    render(<Table game={game} />);
+
+    expect(screen.getByText(/\(0\/5\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByText("3"));
+    expect(screen.getByText(/\(1\/5\)/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Deselect all" }));
+    expect(screen.getByText(/\(0\/5\)/)).toBeInTheDocument();
+  });
 });
 
 describe("Table (deal transition)", () => {
