@@ -112,7 +112,7 @@ public class RoomBotTests
     private static Room StartedHumanBotRoom()
     {
         Room room = new("ABCD", new Random(1),
-            dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+            dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         room.AddMember("u1", "Jeff");
         room.SetReady("u1", true);
         room.AddBot();

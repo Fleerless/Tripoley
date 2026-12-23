@@ -144,6 +144,24 @@ describe("Table (deal transition)", () => {
     render(<Table game={game} />);
     expect(screen.getAllByText("+2").length).toBeGreaterThan(0);
   });
+
+  it("shows the Michigan recap during the MichiganComplete beat", () => {
+    setViewport(false);
+    const game = makeGame();
+    game.gameState = {
+      ...game.gameState!,
+      phase: "MichiganComplete",
+      michiganSummary: {
+        winnerSeatIndex: 1,
+        chipsWon: 12,
+        payments: [{ seatIndex: 0, chips: 5 }],
+      },
+    } as GameStateView;
+    render(<Table game={game} />);
+    expect(screen.getByText("Round Over")).toBeInTheDocument();
+    expect(screen.getByText("+12")).toBeInTheDocument();
+    expect(screen.getByText("-5")).toBeInTheDocument();
+  });
 });
 
 describe("Table (mobile)", () => {

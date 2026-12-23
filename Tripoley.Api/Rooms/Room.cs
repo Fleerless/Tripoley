@@ -5,7 +5,7 @@ using Tripoley.Engine;
 namespace Tripoley.Api.Rooms;
 
 public sealed class Room(string code, Random? random = null, TimeProvider? timeProvider = null,
-    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
+    TimeSpan? dealAnimationDuration = null, TimeSpan? revealDuration = null,
     int anteAmount = Game.DefaultAnteAmount, int betLimit = Game.DefaultBetLimit)
 {
     public string Code { get; } = code;
@@ -27,7 +27,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private static readonly TimeSpan AnteTimeout = TimeSpan.FromSeconds(30);
     private DateTimeOffset? _anteDeadline;
     private readonly TimeSpan _dealAnimationDuration = dealAnimationDuration ?? TimeSpan.FromSeconds(2);
-    private readonly TimeSpan _heartsRevealDuration = heartsRevealDuration ?? TimeSpan.FromSeconds(7);
+    private readonly TimeSpan _revealDuration = revealDuration ?? TimeSpan.FromSeconds(5);
     private DateTimeOffset? _transitionDeadline;
     private double _botAggression = DefaultBotAggression;
     private const double DefaultBotAggression = 0.5;
@@ -295,6 +295,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
             bool played = Game.TryPlayCard(seatIndex, card);
             PublishOutcomesNoLock();
+            if (Game.GamePhase == GamePhase.MichiganComplete)
+                _transitionDeadline = _time.GetUtcNow() + _revealDuration;
             return played;
         }
     }
@@ -481,11 +483,16 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
                 case GamePhase.DealComplete:
                     Game.StartHeartsPhase();
                     PublishOutcomesNoLock();
-                    _transitionDeadline = _time.GetUtcNow() + _heartsRevealDuration;
+                    _transitionDeadline = _time.GetUtcNow() + _revealDuration;
                     return true;
                 case GamePhase.HeartsInProgress:
                     Game.StartPokerPhase();
                     _transitionDeadline = null;
+                    return true;
+                case GamePhase.MichiganComplete:
+                    _transitionDeadline = null;
+                    Game.EndMichiganSummary();
+                    AdvanceToNextDealNoLock();
                     return true;
                 default:
                     _transitionDeadline = null;
@@ -511,6 +518,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
                     State = RoomState.Completed;
                 else if (Game.GamePhase == GamePhase.WaitingForDeal)
                     AdvanceToNextDealNoLock();
+                else if (Game.GamePhase == GamePhase.MichiganComplete)
+                    _transitionDeadline = _time.GetUtcNow() + _revealDuration;
                 else if (Game.GamePhase == GamePhase.DealComplete)
                     BeginDealTransition();
 

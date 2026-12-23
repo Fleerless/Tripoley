@@ -89,8 +89,9 @@ public class GameHeartsTests
         game.StartPokerPhase();
         game.StartMichiganRound(firstLeaderIndex: 1);
         Assert.True(game.TryPlayCard(1, new Card(Suit.Hearts, Rank.Two)));
-        Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
 
+        game.EndMichiganSummary();
         game.StartNewDeal();
         Assert.Equal(2, game.DealNumber);
     }

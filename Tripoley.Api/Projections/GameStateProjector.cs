@@ -39,6 +39,7 @@ public static class GameStateProjector
             heartsAwards,
             ToPokerStateView(game),
             ToPokerShowdownView(game),
+            ToMichiganSummaryView(game),
             ToAnteGateView(game, anteSecondsRemaining));
     }
 
@@ -86,6 +87,20 @@ public static class GameStateProjector
                 award.Hand.Select(ToCardDto).ToList(), PokerEvaluator.Evaluate(award.Hand).Category))
             .ToList();
         return new PokerShowdownView(views, game.Pools.Pot.ChipCount);
+    }
+
+    private static MichiganSummaryView? ToMichiganSummaryView(Game game)
+    {
+        if (game.GamePhase != GamePhase.MichiganComplete || game.CurrentMichiganSettlement is not { } settlement)
+        {
+            return null;
+        }
+
+        var payments = settlement.Payments.Select(p => new MichiganPaymentView(p.SeatIndex, p.Chips)).ToList();
+        int chipsWon = settlement.WinnerSeatIndex is null
+            ? settlement.KittyChips
+            : settlement.KittyChips + settlement.Payments.Sum(p => p.Chips);
+        return new MichiganSummaryView(settlement.WinnerSeatIndex, chipsWon, payments);
     }
 
     private static SeatPresence PresenceOf(Game game, Guid playerId, IReadOnlyDictionary<Guid, bool>? connectedByPlayerId, IReadOnlySet<Guid>? botPlayerIds)

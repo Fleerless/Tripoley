@@ -1295,6 +1295,9 @@ input {
   color: #ffb15c;
   font-weight: bold;
 }
+.poker-badge.loss {
+  color: #d6475a;
+}
 .poker-carryover {
   color: #ffb15c;
 }
