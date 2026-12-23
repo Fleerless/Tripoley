@@ -62,16 +62,18 @@ const hand = {
   legalPokerActions: [],
 } as unknown as SelfView;
 
+const selection = { pickedCount: 0, onConfirm: vi.fn(), onClear: vi.fn() };
+
 describe("PokerPanel", () => {
   it("renders the selection panel during card selection", () => {
-    render(<PokerPanel game={makeGame(gameState(base), hand)} onRefill={vi.fn()} />);
+    render(<PokerPanel game={makeGame(gameState(base), hand)} onRefill={vi.fn()} selection={selection} />);
     expect(screen.getByText(/Pick five cards/)).toBeInTheDocument();
   });
 
   it("renders the betting panel during betting", () => {
     const poker = { ...base, phase: "Betting" as const, currentActorSeatIndex: 1 };
     const acting = { ...hand, legalPokerActions: ["Check", "Bet", "Fold"] } as unknown as SelfView;
-    render(<PokerPanel game={makeGame(gameState(poker), acting)} onRefill={vi.fn()} />);
+    render(<PokerPanel game={makeGame(gameState(poker), acting)} onRefill={vi.fn()} selection={selection} />);
     expect(screen.getByText("Pot 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check" })).toBeInTheDocument();
   });
@@ -81,18 +83,24 @@ describe("PokerPanel", () => {
     const gs = gameState(poker, {
       pokerShowdown: { awards: [{ seatIndex: 0, chips: 2, category: "HighCard", hand: [] }], carryover: 1 },
     } as Partial<GameStateView>);
-    render(<PokerPanel game={makeGame(gs, hand)} onRefill={vi.fn()} />);
+    render(<PokerPanel game={makeGame(gs, hand)} onRefill={vi.fn()} selection={selection} />);
     expect(screen.getByText("Showdown")).toBeInTheDocument();
   });
 
   it("renders nothing while awaiting confirmation without a payload", () => {
     const poker = { ...base, phase: "AwaitingConfirmation" as const };
-    const { container } = render(<PokerPanel game={makeGame(gameState(poker), hand)} onRefill={vi.fn()} />);
+    const { container } = render(
+      <PokerPanel game={makeGame(gameState(poker), hand)} onRefill={vi.fn()} selection={selection} />,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders nothing outside the poker phase, or without poker state", () => {
-    expect(render(<PokerPanel game={makeGame(gameState(null), null)} onRefill={vi.fn()} />).container).toBeEmptyDOMElement();
-    expect(render(<PokerPanel game={makeGame(null, null)} onRefill={vi.fn()} />).container).toBeEmptyDOMElement();
+    expect(
+      render(<PokerPanel game={makeGame(gameState(null), null)} onRefill={vi.fn()} selection={selection} />).container,
+    ).toBeEmptyDOMElement();
+    expect(
+      render(<PokerPanel game={makeGame(null, null)} onRefill={vi.fn()} selection={selection} />).container,
+    ).toBeEmptyDOMElement();
   });
 });

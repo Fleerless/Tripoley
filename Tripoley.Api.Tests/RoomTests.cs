@@ -310,7 +310,7 @@ public class RoomTests
     [Fact]
     public void AdvanceToNextDeal_AntesBotsAutomaticallySoOnlyHumansOweAtTheGate()
     {
-        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "human", "Jeff");
         RoomMember bot = room.AddBot()!;
         room.StartGame();
@@ -573,7 +573,7 @@ public class RoomTests
     {
         FakeTimeProvider time = new();
         Room room = new("ABCD", new Random(1), time,
-            dealAnimationDuration: TimeSpan.FromSeconds(2), heartsRevealDuration: TimeSpan.FromSeconds(7));
+            dealAnimationDuration: TimeSpan.FromSeconds(2), revealDuration: TimeSpan.FromSeconds(7));
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -592,9 +592,40 @@ public class RoomTests
     }
 
     [Fact]
+    public void Michigan_HoldsAtTheSummaryUntilAdvanced_ThenOpensTheNextAnteGate()
+    {
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PokerTestDriver.PlayMichiganToSettlement(room);
+
+        Assert.Equal(GamePhase.MichiganComplete, room.Game!.GamePhase);
+        Assert.NotNull(room.Game.CurrentMichiganSettlement);
+
+        Assert.True(room.AdvanceTransitionIfDue());
+        Assert.Equal(GamePhase.AwaitingAntes, room.Game.GamePhase);
+    }
+
+    [Fact]
+    public void Michigan_RevealTransition_CompletesTheGameWhenTooFewCanAnte()
+    {
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PokerTestDriver.PlayMichiganToSettlement(room);
+        DrainChips(room, "user-2");
+
+        Assert.True(room.AdvanceTransitionIfDue());
+        Assert.Equal(RoomState.Completed, room.State);
+        Assert.Equal(GamePhase.GameComplete, room.Game!.GamePhase);
+    }
+
+    [Fact]
     public void GhostConfirmPoker_AtTheGate_LetsTheTableAdvanceWithoutTheDisconnectedPlayer()
     {
-        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -609,7 +640,7 @@ public class RoomTests
 
     private static Room CreateThreePlayerRoom(Random? random = null)
     {
-        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         AddReadyMember(room, "user-3", "Cy");
@@ -622,7 +653,7 @@ public class RoomTests
 
     private static Room CreateStartedRoom(Random? random)
     {
-        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -699,35 +730,7 @@ public class RoomTests
 
     private static void PlayOutRound(Room room)
     {
-        PokerTestDriver.DriveToMichigan(room);
-        Game game = room.Game!;
-        while (game.GamePhase == GamePhase.MichiganRummyInProgress)
-        {
-            (string userId, Card card) = NextLegalMove(room, game);
-            Assert.True(room.TryPlayCard(userId, card));
-        }
+        PokerTestDriver.PlayMichiganToSettlement(room);
+        room.Game!.EndMichiganSummary();
     }
-
-    private static (string UserId, Card Card) NextLegalMove(Room room, Game game)
-    {
-        MichiganRound round = game.CurrentMichiganRound!;
-        IReadOnlyList<Seat> seats = game.CurrentDeal!.Seats;
-
-        if (round.Phase == RoundPhase.RunInProgress && round.LastPlayedCard is { } last && last.Rank != Rank.Ace)
-        {
-            Card next = new(last.Suit, last.Rank + 1);
-            Seat holder = seats.First(seat => seat.Hand.Cards.Contains(next));
-            return (UserIdOf(room, holder), next);
-        }
-
-        Seat leader = seats[round.CurrentLeaderIndex];
-        IEnumerable<Card> candidates = round.Phase == RoundPhase.RunStopped && round.LastPlayedCard is { } stop
-            ? leader.Hand.Cards.Where(card => card.Suit != stop.Suit)
-            : leader.Hand.Cards;
-        Card lead = candidates.OrderBy(card => card.Suit).ThenBy(card => card.Rank).First();
-        return (UserIdOf(room, leader), lead);
-    }
-
-    private static string UserIdOf(Room room, Seat seat) =>
-        room.Members().First(member => member.Player.Id == seat.Player.Id).UserId;
 }

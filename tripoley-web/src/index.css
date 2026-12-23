@@ -706,15 +706,30 @@ input {
 }
 .card-playable {
   cursor: pointer;
+  top: -14px;
   border-color: var(--amber);
   box-shadow:
-    0 0 10px rgba(255, 177, 92, 0.5),
-    0 3px 8px rgba(0, 0, 0, 0.55);
+    0 0 12px rgba(255, 177, 92, 0.65),
+    0 8px 12px rgba(0, 0, 0, 0.55);
+  transition: top 0.12s ease-out;
   animation: turn-glow 1.4s ease-in-out infinite;
 }
 .card-playable:hover {
   filter: drop-shadow(0 0 16px var(--amber));
   animation: none;
+}
+
+.seat-cards.selecting .card,
+.hand-dock-track.selecting .card {
+  cursor: pointer;
+}
+.card-selected {
+  top: -14px;
+  border-color: var(--amber);
+  box-shadow:
+    0 0 12px rgba(255, 177, 92, 0.65),
+    0 8px 12px rgba(0, 0, 0, 0.55);
+  transition: top 0.12s ease-out;
 }
 
 @keyframes turn-glow {
@@ -1182,6 +1197,10 @@ input {
   justify-content: center;
   gap: 2px;
 }
+.poker-hint {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
 .poker-meta {
   display: flex;
   gap: 16px;
@@ -1275,6 +1294,9 @@ input {
   margin-left: auto;
   color: #ffb15c;
   font-weight: bold;
+}
+.poker-badge.loss {
+  color: #d6475a;
 }
 .poker-carryover {
   color: #ffb15c;

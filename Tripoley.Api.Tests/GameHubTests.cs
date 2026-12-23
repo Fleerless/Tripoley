@@ -73,7 +73,7 @@ public class GameHubTests
     private const string LobbyGroup = "__lobby__";
 
     private static InMemoryRoomRegistry NewRegistry() =>
-        new(dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero, random: new Random(1));
+        new(dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero, random: new Random(1));
 
     private static Room StartedRoom(IRoomRegistry registry)
     {

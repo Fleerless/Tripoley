@@ -2,6 +2,7 @@ import { AnimatePresence, LayoutGroup } from "motion/react";
 import type { Game } from "../useGame";
 import { orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
 import { useIsMobile } from "../useIsMobile";
+import { usePokerSelection } from "../usePokerSelection";
 import { refillReason, useRefillPrompt } from "../useRefillPrompt";
 import { useMuted, useShuffleSound, useTurnSound } from "../sound";
 import { AntePanel } from "./AntePanel";
@@ -9,6 +10,7 @@ import { CenterPile } from "./CenterPile";
 import { DealAnimation } from "./DealAnimation";
 import { HandDock } from "./HandDock";
 import { HeartsReveal } from "./HeartsReveal";
+import { MichiganRecap } from "./MichiganRecap";
 import { PokerPanel } from "./PokerPanel";
 import { Pools } from "./Pools";
 import { RefillDialog } from "./RefillDialog";
@@ -36,6 +38,21 @@ export function Table({ game }: { game: Game }) {
 
   const refill = useRefillPrompt(refillReason(gs ?? null, mySeatIndex, game.hand?.legalPokerActions ?? []));
   const refillDialog = refill.open ? <RefillDialog onClose={refill.close} /> : null;
+
+  const inPokerSelection =
+    gs?.phase === "PokerInProgress" && gs.poker?.phase === "SelectingCards" && game.hand != null;
+  const submittedSelection = game.hand?.pokerSelection ?? null;
+  const picking = !!inPokerSelection && submittedSelection == null;
+  const { picked, toggle, clear } = usePokerSelection(picking);
+
+  const selfSelected = picking ? picked : (submittedSelection ?? undefined);
+  const selfLegalPlays = inPokerSelection ? [] : (game.hand?.legalPlays ?? []);
+  const selfOnCardClick = picking ? toggle : game.playCard;
+  const pokerSelectionControls = {
+    pickedCount: picked.length,
+    onConfirm: () => game.selectPokerCards(picked),
+    onClear: clear,
+  };
 
   const muteButton = (
     <button
@@ -67,7 +84,7 @@ export function Table({ game }: { game: Game }) {
           <div className="mobile-center">
             <Pools pools={gs?.pools ?? []} className="board-mobile" />
             <CenterPile card={gs?.lastPlayedCard ?? null} />
-            <PokerPanel game={game} onRefill={refill.show} />
+            <PokerPanel game={game} onRefill={refill.show} selection={pokerSelectionControls} />
             <AntePanel game={game} onRefill={refill.show} />
             <AnimatePresence>
               {gs?.phase === "DealComplete" && (
@@ -81,6 +98,9 @@ export function Table({ game }: { game: Game }) {
                   variant="mobile"
                 />
               )}
+              {gs?.phase === "MichiganComplete" && gs.michiganSummary && (
+                <MichiganRecap key="michigan-recap" summary={gs.michiganSummary} seats={gs.seats} />
+              )}
             </AnimatePresence>
           </div>
 
@@ -93,8 +113,10 @@ export function Table({ game }: { game: Game }) {
 
           <HandDock
             hand={game.hand?.hand ?? []}
-            legalPlays={game.hand?.legalPlays ?? []}
-            onPlay={game.playCard}
+            legalPlays={selfLegalPlays}
+            selectedCards={selfSelected}
+            selecting={picking}
+            onCardClick={selfOnCardClick}
           />
           {refillDialog}
         </div>
@@ -110,7 +132,7 @@ export function Table({ game }: { game: Game }) {
         {muteButton}
         <Pools pools={gs?.pools ?? []} />
         <CenterPile card={gs?.lastPlayedCard ?? null} />
-        <PokerPanel game={game} onRefill={refill.show} />
+        <PokerPanel game={game} onRefill={refill.show} selection={pokerSelectionControls} />
         <AntePanel game={game} onRefill={refill.show} />
         <TurnBanner show={isMichiganTurn} />
 
@@ -124,8 +146,10 @@ export function Table({ game }: { game: Game }) {
               isTurn={seat.seatIndex === gs?.currentTurnSeatIndex}
               position={seatPosition(i, ordered.length)}
               hand={isSelf ? game.hand?.hand : undefined}
-              legalPlays={isSelf ? game.hand?.legalPlays : undefined}
-              onPlay={isSelf ? game.playCard : undefined}
+              legalPlays={isSelf ? selfLegalPlays : undefined}
+              selectedCards={isSelf ? selfSelected : undefined}
+              selecting={isSelf ? picking : undefined}
+              onCardClick={isSelf ? selfOnCardClick : undefined}
             />
           );
         })}
@@ -141,6 +165,9 @@ export function Table({ game }: { game: Game }) {
               mySeatIndex={mySeatIndex}
               variant="mat"
             />
+          )}
+          {gs?.phase === "MichiganComplete" && gs.michiganSummary && (
+            <MichiganRecap key="michigan-recap" summary={gs.michiganSummary} seats={gs.seats} />
           )}
         </AnimatePresence>
         {refillDialog}

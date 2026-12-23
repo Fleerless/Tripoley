@@ -44,8 +44,51 @@ public class GameMichiganTests
         Assert.Equal(91 + 2 + 3, players[0].ChipCount);
         Assert.Equal(91 - 3, players[1].ChipCount);
         Assert.Equal(0, game.Pools.Get(ChipPoolType.Kitty).ChipCount);
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
+
+        game.EndMichiganSummary();
         Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
     }
+    [Fact]
+    public void SettleMichiganRound_WhenPlayerGoesOut_RecordsTheWinnerKittyAndPerLoserPayments()
+    {
+        Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
+        Game game = CreateDealtGame(players);
+        ReplaceHands(
+            game,
+            [new Card(Suit.Hearts, Rank.Two)],
+            [new Card(Suit.Clubs, Rank.Two), new Card(Suit.Clubs, Rank.Three), new Card(Suit.Diamonds, Rank.Four)]);
+        EnterMichigan(game, firstLeaderIndex: 0);
+
+        game.TryPlayCard(0, new Card(Suit.Hearts, Rank.Two));
+
+        MichiganSettlement settlement = game.CurrentMichiganSettlement!;
+        Assert.Equal(0, settlement.WinnerSeatIndex);
+        Assert.Equal(2, settlement.KittyChips);
+        MichiganPayment payment = Assert.Single(settlement.Payments);
+        Assert.Equal(1, payment.SeatIndex);
+        Assert.Equal(3, payment.Chips);
+    }
+
+    [Fact]
+    public void SettleMichiganRound_WhenNoOneGoesOut_HasNoWinnerAndReportsChipsIntoTheKitty()
+    {
+        Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
+        Game game = CreateDealtGame(players);
+        ReplaceHands(
+            game,
+            [new Card(Suit.Hearts, Rank.Two), new Card(Suit.Hearts, Rank.Six)],
+            [new Card(Suit.Hearts, Rank.Five)]);
+        EnterMichigan(game, firstLeaderIndex: 0);
+
+        game.TryPlayCard(0, new Card(Suit.Hearts, Rank.Two));
+
+        MichiganSettlement settlement = game.CurrentMichiganSettlement!;
+        Assert.Null(settlement.WinnerSeatIndex);
+        Assert.Equal(2, settlement.KittyChips);
+        Assert.Equal([new MichiganPayment(0, 1), new MichiganPayment(1, 1)], settlement.Payments);
+    }
+
     [Fact]
     public void TryPlayCard_WhenPlayerGoesOut_RecordsTheRoundWinner_AndAStoppedRoundRecordsNone()
     {
@@ -90,7 +133,7 @@ public class GameMichiganTests
         Assert.Equal(91 - 1, players[0].ChipCount);
         Assert.Equal(91 - 1, players[1].ChipCount);
         Assert.Equal(2 + 2, game.Pools.Get(ChipPoolType.Kitty).ChipCount);
-        Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
     }
     [Fact]
     public void TryPlayCard_WhenPlayerCannotCoverPerCardPayment_PaysRemainderToWinner()
@@ -136,6 +179,7 @@ public class GameMichiganTests
         EnterMichigan(game, firstLeaderIndex: 0);
         game.TryPlayCard(0, new Card(Suit.Hearts, Rank.Two));
 
+        game.EndMichiganSummary();
         game.StartNewDeal();
 
         // With 0 chips Ann cannot cover the ante, and Jeff alone is below the minimum player count.
@@ -194,9 +238,10 @@ public class GameMichiganTests
         EnterMichigan(game);
         Assert.Equal(1, game.CurrentMichiganRound!.CurrentLeaderIndex);
         Assert.True(game.TryPlayCard(1, new Card(Suit.Hearts, Rank.Two)));
-        Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
 
         // Deal 2: the button passes clockwise to Ann, so now Jeff (seat 0) leads.
+        game.EndMichiganSummary();
         game.StartNewDeal();
         EnterMichigan(game);
 

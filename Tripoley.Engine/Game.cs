@@ -8,6 +8,7 @@ public enum GamePhase
     HeartsInProgress,
     PokerInProgress,
     MichiganRummyInProgress,
+    MichiganComplete,
     GameComplete
 }
 
@@ -32,6 +33,7 @@ public class Game
     public MichiganRound? CurrentMichiganRound { get; private set; }
     public PokerRound? CurrentPokerRound { get; private set; }
     public IReadOnlyList<PokerAward>? CurrentPokerAwards { get; private set; }
+    public MichiganSettlement? CurrentMichiganSettlement { get; private set; }
     private readonly int _betLimit;
     private readonly List<GameOutcome> _outcomes = [];
     public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit,
@@ -126,6 +128,7 @@ public class Game
         DealNumber++;
         CurrentPokerRound = null;
         CurrentPokerAwards = null;
+        CurrentMichiganSettlement = null;
         GamePhase = GamePhase.DealComplete;
     }
     public void StartHeartsPhase()
@@ -260,10 +263,13 @@ public class Game
 
     public void SettleMichiganRound()
     {
+        var payments = new List<MichiganPayment>();
+
         if (CurrentMichiganRound!.WinnerIndex is int winnerIndex)
         {
             var winner = CurrentDeal!.Seats[winnerIndex].Player;
 
+            int kittyChips = Pools.Get(ChipPoolType.Kitty).ChipCount;
             Pools.ClaimChips(ChipPoolType.Kitty, winner);
             _outcomes.Add(new MichiganRoundWon(winnerIndex));
 
@@ -273,18 +279,31 @@ public class Game
 
                 Player player = CurrentDeal.Seats[i].Player;
                 int remainingCards = CurrentDeal.Seats[i].Hand.CardsRemaining;
-                
-                CollectPerCard(player, remainingCards, winner.AddChips);
+
+                int paid = CollectPerCard(player, remainingCards, winner.AddChips);
+                if (paid > 0) payments.Add(new MichiganPayment(i, paid));
             }
+
+            CurrentMichiganSettlement = new MichiganSettlement(winnerIndex, kittyChips, payments);
         }
         else
         {
             ChipPool kitty = Pools.Get(ChipPoolType.Kitty);
-            foreach (Seat seat in CurrentDeal!.Seats)
+            int kittyBefore = kitty.ChipCount;
+            for (int i = 0; i < CurrentDeal!.Seats.Count; i++)
             {
-                CollectPerCard(seat.Player, seat.Hand.CardsRemaining, kitty.AddChips);  
+                Seat seat = CurrentDeal.Seats[i];
+                int paid = CollectPerCard(seat.Player, seat.Hand.CardsRemaining, kitty.AddChips);
+                if (paid > 0) payments.Add(new MichiganPayment(i, paid));
             }
+
+            CurrentMichiganSettlement = new MichiganSettlement(null, kitty.ChipCount - kittyBefore, payments);
         }
+    }
+
+    public void EndMichiganSummary()
+    {
+        if (GamePhase == GamePhase.MichiganComplete) GamePhase = GamePhase.WaitingForDeal;
     }
 
     public bool TryPlayCard(int playerIndex, Card card)
@@ -296,7 +315,7 @@ public class Game
         if (played && CurrentMichiganRound.Phase == RoundPhase.RoundComplete)
         {
             SettleMichiganRound();
-            GamePhase = GamePhase.WaitingForDeal;
+            GamePhase = GamePhase.MichiganComplete;
         }
         return played;
     }
@@ -325,7 +344,7 @@ public class Game
         if (phaseBeforeReevaluation == GamePhase.MichiganRummyInProgress && CurrentMichiganRound!.IsComplete)
         {
             SettleMichiganRound();
-            GamePhase = GamePhase.WaitingForDeal;
+            GamePhase = GamePhase.MichiganComplete;
         }
         else if (phaseBeforeReevaluation == GamePhase.PokerInProgress)
         {
@@ -386,11 +405,12 @@ public class Game
         }
     }
 
-    private static void CollectPerCard(Player payer, int cardCount, Action<int> deposit)
+    private static int CollectPerCard(Player payer, int cardCount, Action<int> deposit)
     {
         int payment = Math.Min(cardCount, payer.ChipCount);
         payer.TryRemoveChips(payment);
         deposit(payment);
+        return payment;
     }
 
     private Guid NextEligibleDealer(Guid currentDealerId, IReadOnlyList<Player> eligible)
