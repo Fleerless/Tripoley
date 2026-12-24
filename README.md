@@ -14,7 +14,13 @@ Players share one board over a real-time connection and play a full Tripoley dea
 
 ## Screenshots
 
-> The centerpiece is an original 1980s-vibe mat design. See the [live demo](https://tripoley.jeffreyfleer.com) for the full experience.
+An original 1980s-vibe neon mat is the centerpiece. See the [live demo](https://tripoley.jeffreyfleer.com) for the full experience.
+
+![The neon Tripoley mat mid-deal: the pools, player seats with chip stacks, and poker card selection](docs/screenshots/table.jpg)
+
+| Welcome | Lobby |
+| --- | --- |
+| ![Welcome card with Google sign-in and guest play](docs/screenshots/welcome.jpg) | ![In-room lobby with bot opponents and ready-up](docs/screenshots/lobby.jpg) |
 
 ## What this project demonstrates
 
@@ -156,7 +162,7 @@ Gameplay follows the standard Tripoli / Tripoley rules published by Pagat: <http
 - [x] CI with a coverage gate, and deployment to AWS
 - [x] Accounts (Google sign-in), a persistent chip wallet, and PostgreSQL via EF Core
 - [x] Optional bot opponent
-- [ ] Player profiles, achievements, and chip purchases
+- [x] Player profiles, achievements, and chip purchases
 - [ ] Persistence for match history and leaderboards
 
 ## License
