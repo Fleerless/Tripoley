@@ -1,0 +1,13 @@
+{
+  "name": "tripoley-readme-bot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drafts README text updates from the release changelog (issue #9 automation).",
+  "scripts": {
+    "draft": "node update-readme.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}

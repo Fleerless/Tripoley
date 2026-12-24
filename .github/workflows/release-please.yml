@@ -96,3 +96,97 @@ jobs:
               --source-bundle "S3Bucket=${EB_BUCKET},S3Key=${EB_APPLICATION}/${VERSION}.zip" \
               --no-process
           fi
+
+  # When a release is cut, refresh the README screenshots from the live UI and, on
+  # minor/major bumps, draft the README text updates from the changelog, then open a
+  # PR for review. Never pushes to develop directly.
+  docs-refresh:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: tripoley
+          POSTGRES_PASSWORD: tripoley
+          POSTGRES_DB: tripoley
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tripoley"
+          --health-interval 5s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Read released version
+        id: version
+        run: echo "value=$(jq -r '."."' .release-please-manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Start the API
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5106
+          ConnectionStrings__Tripoley: "Host=localhost;Port=5432;Database=tripoley;Username=tripoley;Password=tripoley"
+        run: |
+          dotnet run --project Tripoley.Api > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5106/version >/dev/null && exit 0; sleep 2; done
+          echo "API did not start" >&2; cat /tmp/api.log; exit 1
+
+      - name: Build and serve the web app
+        working-directory: tripoley-web
+        env:
+          VITE_HUB_URL: http://localhost:5106/hubs/gamehub
+        run: |
+          npm ci
+          npm run build
+          npx vite preview --port 5173 --strictPort > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:5173 >/dev/null && exit 0; sleep 2; done
+          echo "Web preview did not start" >&2; cat /tmp/web.log; exit 1
+
+      - name: Capture screenshots
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run capture
+
+      - name: Draft README text for minor and major releases
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if [ "${VERSION##*.}" = "0" ]; then
+            cd tooling/readme-bot && npm ci && node update-readme.mjs
+          else
+            echo "Patch release $VERSION; refreshing screenshots only."
+          fi
+
+      - name: Open a PR with the refreshed docs
+        uses: peter-evans/create-pull-request@v7
+        with:
+          base: develop
+          branch: docs/release-v${{ steps.version.outputs.value }}
+          delete-branch: true
+          title: "docs: refresh screenshots and README for v${{ steps.version.outputs.value }}"
+          body: |
+            Automated screenshot refresh and README draft for v${{ steps.version.outputs.value }}.
+
+            Review the AI-drafted README edits before merging. Refs #9.
+          commit-message: "docs: refresh screenshots and README for v${{ steps.version.outputs.value }}"
+          add-paths: |
+            docs/screenshots
+            README.md
