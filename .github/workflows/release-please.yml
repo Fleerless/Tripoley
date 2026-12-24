@@ -175,7 +175,7 @@ jobs:
       - name: Mint an Anthropic access token via OIDC for minor and major releases
         if: ${{ endsWith(steps.version.outputs.value, '.0') }}
         env:
-          AUDIENCE: https://github.com/Fleerless
+          AUDIENCE: https://api.anthropic.com
           FEDERATION_RULE_ID: fdrl_01YCHjfwx8bu6R8pEG4mRghu
           ORGANIZATION_ID: 583d827c-be96-4eab-9540-47ae6f4aad14
           SERVICE_ACCOUNT_ID: svac_01MM6ZRLZgQLDyij4ytm5cGC
@@ -185,15 +185,24 @@ jobs:
           JWT=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -er '.value')
           [ -n "$JWT" ]
-          ACCESS_TOKEN=$(jq -n \
+          echo "Presented OIDC claims:"
+          printf '%s' "$JWT" | python3 -c "import sys,base64,json; p=sys.stdin.read().strip().split('.')[1]; p+='='*(-len(p)%4); d=json.loads(base64.urlsafe_b64decode(p)); print(json.dumps({k:d.get(k) for k in ('aud','iss','sub','repository_owner','ref')}))" || true
+          RESP=$(jq -n \
             --arg assertion "$JWT" \
             --arg rule "$FEDERATION_RULE_ID" \
             --arg org "$ORGANIZATION_ID" \
             --arg sa "$SERVICE_ACCOUNT_ID" \
             --arg ws "$WORKSPACE_ID" \
             '{grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:$assertion,federation_rule_id:$rule,organization_id:$org,service_account_id:$sa,workspace_id:$ws}' \
-            | curl -fsS https://api.anthropic.com/v1/oauth/token \
-                -H "content-type: application/json" --data @- | jq -er '.access_token')
+            | curl -sS -w $'\n%{http_code}' https://api.anthropic.com/v1/oauth/token \
+                -H "content-type: application/json" --data @-)
+          CODE=$(printf '%s' "$RESP" | tail -n1)
+          BODY=$(printf '%s' "$RESP" | sed '$d')
+          if [ "$CODE" != "200" ]; then
+            echo "Anthropic token exchange failed (HTTP $CODE): $BODY" >&2
+            exit 1
+          fi
+          ACCESS_TOKEN=$(printf '%s' "$BODY" | jq -er '.access_token')
           [ -n "$ACCESS_TOKEN" ]
           echo "::add-mask::$ACCESS_TOKEN"
           echo "ANTHROPIC_AUTH_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
@@ -209,6 +218,7 @@ jobs:
           fi
 
       - name: Commit the docs onto the release PR branch
+        if: ${{ !cancelled() }}
         env:
           BRANCH: ${{ fromJson(needs.release-please.outputs.pr).headBranchName }}
         run: |
