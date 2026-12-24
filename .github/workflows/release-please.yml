@@ -19,11 +19,18 @@ permissions:
   contents: write
   pull-requests: write
 
+# Serialize runs so a docs push and a concurrent release-please branch rebuild
+# cannot interleave on the release PR branch.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -97,16 +104,16 @@ jobs:
               --no-process
           fi
 
-  # When a release is cut, refresh the README screenshots from the live UI and, on
-  # minor/major bumps, draft the README text updates from the changelog, then open a
-  # PR for review. Never pushes to develop directly.
-  docs-refresh:
+  # Every time release-please creates or updates the version-bump PR, generate the
+  # docs INTO that PR: refresh the screenshots from the live UI and, on minor/major
+  # bumps, draft the README from the changelog, then commit onto the release branch.
+  # Merging the version PR ships the docs with it. Never pushes to develop directly.
+  docs:
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    if: ${{ needs.release-please.outputs.pr != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     services:
       postgres:
         image: postgres:18-alpine
@@ -122,7 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: develop
+          ref: ${{ fromJson(needs.release-please.outputs.pr).headBranchName }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -132,7 +139,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Read released version
+      - name: Read the pending version
         id: version
         run: echo "value=$(jq -r '."."' .release-please-manifest.json)" >> "$GITHUB_OUTPUT"
 
@@ -175,18 +182,16 @@ jobs:
             echo "Patch release $VERSION; refreshing screenshots only."
           fi
 
-      - name: Open a PR with the refreshed docs
-        uses: peter-evans/create-pull-request@v7
-        with:
-          base: develop
-          branch: docs/release-v${{ steps.version.outputs.value }}
-          delete-branch: true
-          title: "docs: refresh screenshots and README for v${{ steps.version.outputs.value }}"
-          body: |
-            Automated screenshot refresh and README draft for v${{ steps.version.outputs.value }}.
-
-            Review the AI-drafted README edits before merging. Refs #9.
-          commit-message: "docs: refresh screenshots and README for v${{ steps.version.outputs.value }}"
-          add-paths: |
-            docs/screenshots
-            README.md
+      - name: Commit the docs onto the release PR branch
+        env:
+          BRANCH: ${{ fromJson(needs.release-please.outputs.pr).headBranchName }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots README.md
+          if git diff --cached --quiet; then
+            echo "No docs changes to commit."
+            exit 0
+          fi
+          git commit -m "docs: refresh screenshots and README for v${{ steps.version.outputs.value }}"
+          git push --force-with-lease origin "HEAD:${BRANCH}"
