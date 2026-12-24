@@ -46,5 +46,6 @@ test("capture portfolio screenshots", async ({ page }) => {
   }
 
   await expect(pokerPrompt).toBeVisible();
+  await expect(page.locator(".hearts-reveal")).toHaveCount(0);
   await shoot(page, SCREENS.table.name);
 });
