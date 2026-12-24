@@ -13,7 +13,7 @@ if (!apiKey) {
   process.exit(0);
 }
 
-function latestChangelogSection(changelog) {
+function newestSection(changelog) {
   const start = changelog.indexOf("## [");
   if (start === -1) return "";
   const next = changelog.indexOf("## [", start + 4);
@@ -21,24 +21,25 @@ function latestChangelogSection(changelog) {
 }
 
 const readme = readFileSync(README_PATH, "utf8");
-const changelogSection = latestChangelogSection(readFileSync(CHANGELOG_PATH, "utf8"));
-if (!changelogSection) {
-  console.log("No changelog section found; leaving README unchanged.");
+const changelog = readFileSync(CHANGELOG_PATH, "utf8").trim();
+if (!changelog) {
+  console.log("No changelog found; leaving README unchanged.");
   process.exit(0);
 }
+const newest = newestSection(changelog);
 
 const system = [
   "You maintain README.md for Tripoley, a portfolio-grade full-stack multiplayer card game.",
-  "You are given the current README and the changelog entries for a new release.",
+  "You are given the current README, the FULL changelog, and the newest release's entries.",
   "Return the COMPLETE updated README markdown and nothing else: no surrounding code fences, no preamble, no commentary.",
-  "Change ONLY what the release warrants, and only within these areas:",
+  "Change ONLY these areas, and keep them accurate to the WHOLE changelog, not just the newest release. Backfill anything shipped in ANY past release that the README is currently missing (for example new pages, game phases, bots, or purchases):",
   "- the 'What this project demonstrates' feature list,",
   "- the 'Game rules' phase summary,",
-  "- the 'Roadmap' checkboxes (check items the release shipped; never invent new ones).",
-  "Preserve everything else byte-for-byte: the title, badges, the live-demo link, the Screenshots section and its image paths, architecture, tech stack, testing, and the running instructions.",
+  "- the 'Roadmap' checkboxes (check items that have shipped; never invent new ones).",
+  "Preserve everything else byte-for-byte: the title, badges, the live-demo link, the Screenshots section and its image paths, the Architecture section INCLUDING the docs/architecture.png image reference and its source note, the tech stack, the testing section, and the running instructions.",
   "House style, strict: never use em dashes. Use commas, colons, parentheses, or separate sentences. Keep hyphens minimal.",
-  "Never add code comments and never alter code blocks. Do not claim features that are not in the changelog.",
-  "If the release warrants no README change, return the current README exactly as given.",
+  "Never add code comments and never alter code blocks. Only describe features that appear in the changelog.",
+  "If nothing needs to change, return the current README exactly as given.",
 ].join("\n");
 
 const user = [
@@ -46,9 +47,13 @@ const user = [
   "",
   readme,
   "",
-  "## Changelog for the new release",
+  "## Full changelog (reconcile the feature list, rules summary, and roadmap against ALL of this)",
   "",
-  changelogSection,
+  changelog,
+  "",
+  "## Newest release (what this release added)",
+  "",
+  newest,
 ].join("\n");
 
 const client = new Anthropic({ apiKey });
