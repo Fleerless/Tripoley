@@ -73,10 +73,7 @@ if (draft.length < readme.length * 0.5) {
   process.exit(1);
 }
 
-if (draft.includes("—")) {
-  console.error("Draft contains an em dash (house style forbids it); leaving README unchanged.");
-  process.exit(1);
-}
+draft = draft.replace(/\s*—\s*/g, ", ");
 
 writeFileSync(README_PATH, `${draft}\n`, "utf8");
 console.log(`README draft written using ${MODEL}.`);
