@@ -114,6 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     services:
       postgres:
         image: postgres:18-alpine
@@ -171,9 +172,34 @@ jobs:
           npx playwright install --with-deps chromium
           npm run capture
 
+      - name: Mint an Anthropic access token via OIDC for minor and major releases
+        if: ${{ endsWith(steps.version.outputs.value, '.0') }}
+        env:
+          AUDIENCE: https://github.com/Fleerless
+          FEDERATION_RULE_ID: fdrl_01YCHjfwx8bu6R8pEG4mRghu
+          ORGANIZATION_ID: 583d827c-be96-4eab-9540-47ae6f4aad14
+          SERVICE_ACCOUNT_ID: svac_01MM6ZRLZgQLDyij4ytm5cGC
+          WORKSPACE_ID: wrkspc_01FAHfD99ZLs5voYTeVjoTJD
+        run: |
+          set -euo pipefail
+          JWT=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -er '.value')
+          [ -n "$JWT" ]
+          ACCESS_TOKEN=$(jq -n \
+            --arg assertion "$JWT" \
+            --arg rule "$FEDERATION_RULE_ID" \
+            --arg org "$ORGANIZATION_ID" \
+            --arg sa "$SERVICE_ACCOUNT_ID" \
+            --arg ws "$WORKSPACE_ID" \
+            '{grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:$assertion,federation_rule_id:$rule,organization_id:$org,service_account_id:$sa,workspace_id:$ws}' \
+            | curl -fsS https://api.anthropic.com/v1/oauth/token \
+                -H "content-type: application/json" --data @- | jq -er '.access_token')
+          [ -n "$ACCESS_TOKEN" ]
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "ANTHROPIC_AUTH_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+
       - name: Draft README text for minor and major releases
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           if [ "${VERSION##*.}" = "0" ]; then

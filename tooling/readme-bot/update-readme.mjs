@@ -7,9 +7,10 @@ const README_PATH = resolve(REPO_ROOT, "README.md");
 const CHANGELOG_PATH = resolve(REPO_ROOT, "CHANGELOG.md");
 const MODEL = process.env.README_BOT_MODEL ?? "claude-sonnet-4-6";
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (!apiKey) {
-  console.log("ANTHROPIC_API_KEY not set; skipping README text draft (screenshots-only).");
+if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+  console.log(
+    "No Anthropic credentials (ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN); skipping README text draft (screenshots-only).",
+  );
   process.exit(0);
 }
 
@@ -51,7 +52,7 @@ const user = [
   changelogSection,
 ].join("\n");
 
-const client = new Anthropic({ apiKey });
+const client = new Anthropic();
 const response = await client.messages.create({
   model: MODEL,
   max_tokens: 8000,
