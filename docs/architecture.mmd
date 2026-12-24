@@ -1,0 +1,16 @@
+flowchart LR
+  subgraph Client["React + TypeScript client"]
+    UI["Lobby / Table UI"]
+    Hook["useGame hook"]
+    Conn["SignalR connection<br/>+ signed session token"]
+  end
+  subgraph Server["ASP.NET Core service"]
+    Hub["GameHub<br/>(authenticated SignalR hub)"]
+    Reg["IRoomRegistry<br/>(state seam)"]
+    Room["Room<br/>(wraps engine Game, owns locking)"]
+    Engine["Tripoley.Engine<br/>(pure game rules)"]
+  end
+  UI --> Hook --> Conn
+  Conn -- "intents" --> Hub
+  Hub -- "per-player state" --> Conn
+  Hub --> Reg --> Room --> Engine

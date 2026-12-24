@@ -28,6 +28,8 @@ An original 1980s-vibe neon mat is the centerpiece. See the [live demo](https://
 - **Hidden information done correctly.** Opponents' hands and the undealt widow are never sent to a client, only counts. Each connection receives a per-player projection of the same shared state.
 - **Resilience under real network conditions.** Players reconnect into their existing seat after a drop, refresh, or network blip, backed by a stable signed session identity and jittered client retry.
 - **Accounts and a persistent chip wallet.** Google sign-in backs a PostgreSQL-stored account and chip balance; a game draws a buy-in from the wallet and settles the remainder back when it ends. Guests can still play a quick game without an account.
+- **Player profiles and progression.** A profile page surfaces each player's bank, games played, achievements, and poker win rate, with a path to buy more chips.
+- **Public, crawlable how-to-play page.** A no-sign-in rules page (Michigan Rummy, Hearts, Poker, the pools, antes, and chips) is server-rendered so search engines and ad reviewers see real content, not just a sign-in screen.
 - **A tested, gated codebase.** xUnit and Vitest suites run on every push behind an 85% line-coverage floor, code-style verification, and a generated-contract check that keeps the C# and TypeScript types in sync.
 - **Shipped, not just built.** Deployed to AWS through a GitHub Actions pipeline using OIDC (no long-lived cloud keys).
 
@@ -46,24 +48,9 @@ An original 1980s-vibe neon mat is the centerpiece. See the [live demo](https://
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["React + TypeScript client"]
-    UI["Lobby / Table UI"]
-    Hook["useGame hook"]
-    Conn["SignalR connection<br/>+ signed session token"]
-  end
-  subgraph Server["ASP.NET Core service"]
-    Hub["GameHub<br/>(authenticated SignalR hub)"]
-    Reg["IRoomRegistry<br/>(state seam)"]
-    Room["Room<br/>(wraps engine Game, owns locking)"]
-    Engine["Tripoley.Engine<br/>(pure game rules)"]
-  end
-  UI --> Hook --> Conn
-  Conn -- "intents" --> Hub
-  Hub -- "per-player state" --> Conn
-  Hub --> Reg --> Room --> Engine
-```
+![Architecture: the React client sends player intents over a SignalR connection to the authenticated GameHub, which routes them through the IRoomRegistry state seam and the Room into the pure Tripoley.Engine, and sends each player back only their own state](docs/architecture.png)
+
+<sub>Diagram source: [`docs/architecture.mmd`](docs/architecture.mmd) (Mermaid). Regenerate with `npx -y @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.png -b white -s 3`.</sub>
 
 ### Server-authoritative gameplay and hidden hands
 
