@@ -1,0 +1,14 @@
+{
+  "name": "tripoley-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Playwright screenshot capture for the README, and the seed of the E2E suite (issue #17).",
+  "type": "module",
+  "scripts": {
+    "capture": "playwright test",
+    "capture:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}
