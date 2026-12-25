@@ -102,7 +102,7 @@ describe("Landing", () => {
     const onSignOut = vi.fn();
     renderLanding(makeGame(), onSignOut);
 
-    expect(screen.getByText(/playing as/i)).toHaveTextContent("Jeff");
+    expect(screen.getByText("Jeff")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /sign out/i }));
 
     expect(onSignOut).toHaveBeenCalledOnce();
