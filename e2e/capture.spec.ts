@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { SCREENS } from "./screens";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "docs", "screenshots");
+const API = process.env.API_URL ?? "http://localhost:5106";
 const GUEST_NAME = "Ace";
 const BOTS = 3;
 
@@ -48,4 +49,25 @@ test("capture portfolio screenshots", async ({ page }) => {
   await expect(pokerPrompt).toBeVisible();
   await expect(page.locator(".hearts-reveal")).toHaveCount(0);
   await shoot(page, SCREENS.table.name);
+});
+
+test("capture the how-to-play page", async ({ page }) => {
+  await page.goto("/how-to-play.html", { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: /how to play tripoley/i }).first().waitFor();
+  await shoot(page, SCREENS.howToPlay.name);
+});
+
+test("capture the profile page", async ({ page, request }) => {
+  const res = await request.post(`${API}/auth/dev-login`);
+  expect(res.ok()).toBeTruthy();
+  const { token } = await res.json();
+  expect(token).toBeTruthy();
+
+  await page.goto("/");
+  await page.evaluate((t) => localStorage.setItem("tripoley.session.token", t), token);
+  await page.reload();
+
+  await page.getByRole("button", { name: /^profile$/i }).click();
+  await expect(page.getByText(/games played/i)).toBeVisible();
+  await shoot(page, SCREENS.profile.name);
 });

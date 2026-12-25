@@ -171,6 +171,57 @@ app.MapPost("/auth/guest", (GuestRequest request, SessionTokenIssuer issuer) =>
     return Results.Ok(new SessionResponse(issuer.Issue(Guid.NewGuid().ToString(), name, isGuest: true)));
 }).RequireRateLimiting(SessionMintPolicy);
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/auth/dev-login", async (TripoleyDbContext db, SessionTokenIssuer issuer,
+        TimeProvider time, CancellationToken cancellationToken) =>
+    {
+        const string subject = "dev-seed-profile";
+        var account = await db.Accounts.FirstOrDefaultAsync(a => a.GoogleSubject == subject, cancellationToken);
+        if (account is null)
+        {
+            var now = time.GetUtcNow();
+            account = new Account
+            {
+                GoogleSubject = subject,
+                Username = "AceOfSpades",
+                Email = "demo@tripoley.dev",
+                AvatarKey = "chrome-skull",
+                ChipBalance = 2450,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            db.Accounts.Add(account);
+            db.AccountStats.Add(new AccountStats
+            {
+                AccountId = account.Id,
+                GamesPlayed = 42,
+                PokerHandsPlayed = 118,
+                PokerHandsWon = 74,
+                MichiganRoundsWon = 16,
+            });
+            foreach (var type in new[]
+            {
+                AchievementType.PokerPot25,
+                AchievementType.PokerPot50,
+                AchievementType.MichiganRoundWin,
+                AchievementType.PokerFullHouse,
+            })
+            {
+                db.AccountAchievements.Add(new AccountAchievement
+                {
+                    AccountId = account.Id,
+                    Type = type,
+                    UnlockedAt = now,
+                });
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return Results.Ok(new SessionResponse(issuer.Issue(account.Id.ToString(), account.Username, isGuest: false)));
+    });
+}
+
 app.MapPost("/auth/google", async (GoogleRequest request, IGoogleTokenValidator validator,
     IAccountRepository accounts, SessionTokenIssuer issuer, CancellationToken cancellationToken) =>
 {
