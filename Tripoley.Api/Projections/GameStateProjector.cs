@@ -7,7 +7,8 @@ public static class GameStateProjector
 {
     public static GameStateView ToGameStateView(Game game,
         IReadOnlyDictionary<Guid, bool>? connectedByPlayerId = null,
-        IReadOnlySet<Guid>? botPlayerIds = null)
+        IReadOnlySet<Guid>? botPlayerIds = null,
+        int? anteSecondsRemaining = null)
     {
         var pools = Enum.GetValues<ChipPoolType>().Select(type => new PoolView(type, game.Pools.Get(type).ChipCount)).ToList();
         var round = game.GamePhase == GamePhase.GameComplete ? null : game.CurrentMichiganRound;
@@ -37,7 +38,22 @@ public static class GameStateProjector
             game.DealNumber,
             heartsAwards,
             ToPokerStateView(game),
-            ToPokerShowdownView(game));
+            ToPokerShowdownView(game),
+            ToMichiganSummaryView(game),
+            ToAnteGateView(game, anteSecondsRemaining));
+    }
+
+    private static AnteGateView? ToAnteGateView(Game game, int? secondsRemaining)
+    {
+        if (game.GamePhase != GamePhase.AwaitingAntes || game.CurrentDeal is not { } deal) return null;
+
+        var seatsOwing = deal.Seats
+            .Select((seat, index) => (index, owes: game.OwesAnte(seat.Player.Id)))
+            .Where(entry => entry.owes)
+            .Select(entry => entry.index)
+            .ToList();
+
+        return new AnteGateView(game.Pools.AnteCost, seatsOwing, secondsRemaining);
     }
 
     private static PokerStateView? ToPokerStateView(Game game)
@@ -71,6 +87,20 @@ public static class GameStateProjector
                 award.Hand.Select(ToCardDto).ToList(), PokerEvaluator.Evaluate(award.Hand).Category))
             .ToList();
         return new PokerShowdownView(views, game.Pools.Pot.ChipCount);
+    }
+
+    private static MichiganSummaryView? ToMichiganSummaryView(Game game)
+    {
+        if (game.GamePhase != GamePhase.MichiganComplete || game.CurrentMichiganSettlement is not { } settlement)
+        {
+            return null;
+        }
+
+        var payments = settlement.Payments.Select(p => new MichiganPaymentView(p.SeatIndex, p.Chips)).ToList();
+        int chipsWon = settlement.WinnerSeatIndex is null
+            ? settlement.KittyChips
+            : settlement.KittyChips + settlement.Payments.Sum(p => p.Chips);
+        return new MichiganSummaryView(settlement.WinnerSeatIndex, chipsWon, payments);
     }
 
     private static SeatPresence PresenceOf(Game game, Guid playerId, IReadOnlyDictionary<Guid, bool>? connectedByPlayerId, IReadOnlySet<Guid>? botPlayerIds)

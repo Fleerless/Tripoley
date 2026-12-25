@@ -18,6 +18,18 @@ public class GameHeartsTests
     }
 
     [Fact]
+    public void StartHeartsPhase_RecordsTheSettlementAwards()
+    {
+        Game game = CreateDealtGame([new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")]);
+        ReplaceHands(game, [new Card(Suit.Hearts, Rank.Ace)], [new Card(Suit.Clubs, Rank.Two)]);
+
+        game.StartHeartsPhase();
+
+        HeartsSettled settled = Assert.IsType<HeartsSettled>(Assert.Single(game.DrainOutcomes()));
+        Assert.Same(game.CurrentHeartsAwards, settled.Awards);
+    }
+
+    [Fact]
     public void StartHeartsPhase_WhenNotDealComplete_ThrowsInvalidOperationException()
     {
         Game game = new Game([new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")]);
@@ -77,8 +89,9 @@ public class GameHeartsTests
         game.StartPokerPhase();
         game.StartMichiganRound(firstLeaderIndex: 1);
         Assert.True(game.TryPlayCard(1, new Card(Suit.Hearts, Rank.Two)));
-        Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
 
+        game.EndMichiganSummary();
         game.StartNewDeal();
         Assert.Equal(2, game.DealNumber);
     }

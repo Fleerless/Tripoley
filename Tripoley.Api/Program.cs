@@ -10,10 +10,13 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Tripoley.Api.Auth;
+using Tripoley.Api.Billing;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
+using Tripoley.Api.Profile;
 using Tripoley.Api.Rooms;
+using Tripoley.Api.Stats;
 using Tripoley.Data;
 using Tripoley.Engine;
 
@@ -24,12 +27,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSignalR()
     .AddJsonProtocol(options =>
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<TripoleyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Tripoley"),
         npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddScoped<IAccountRepository, EfAccountRepository>();
+builder.Services.AddScoped<IAccountStatsRepository, EfAccountStatsRepository>();
+builder.Services.AddScoped<IChipPurchaseRepository, EfChipPurchaseRepository>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TripoleyDbContext>("database", tags: ["ready"]);
@@ -41,10 +48,13 @@ builder.Services.Configure<HealthCheckServiceOptions>(options =>
         registration.Timeout = TimeSpan.FromSeconds(5);
 });
 
+builder.Services.AddSingleton<OutcomeChannel>();
+builder.Services.AddHostedService<StatsRecorder>();
 builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddSingleton<WalletSettlementService>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
 builder.Services.AddHostedService<PokerConfirmSweeper>();
+builder.Services.AddHostedService<AnteSweeper>();
 builder.Services.AddHostedService<DealTransitionSweeper>();
 builder.Services.AddHostedService<BotDriver>();
 
@@ -63,6 +73,10 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddOptions<GoogleOptions>().Bind(builder.Configuration.GetSection(GoogleOptions.SectionName));
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
+
+builder.Services.AddOptions<StripeOptions>().Bind(builder.Configuration.GetSection(StripeOptions.SectionName));
+builder.Services.AddSingleton<IStripeCheckoutGateway, StripeCheckoutGateway>();
+builder.Services.AddScoped<ChipPurchaseFulfiller>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -157,6 +171,57 @@ app.MapPost("/auth/guest", (GuestRequest request, SessionTokenIssuer issuer) =>
     return Results.Ok(new SessionResponse(issuer.Issue(Guid.NewGuid().ToString(), name, isGuest: true)));
 }).RequireRateLimiting(SessionMintPolicy);
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/auth/dev-login", async (TripoleyDbContext db, SessionTokenIssuer issuer,
+        TimeProvider time, CancellationToken cancellationToken) =>
+    {
+        const string subject = "dev-seed-profile";
+        var account = await db.Accounts.FirstOrDefaultAsync(a => a.GoogleSubject == subject, cancellationToken);
+        if (account is null)
+        {
+            var now = time.GetUtcNow();
+            account = new Account
+            {
+                GoogleSubject = subject,
+                Username = "AceOfSpades",
+                Email = "demo@tripoley.dev",
+                AvatarKey = "chrome-skull",
+                ChipBalance = 2450,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            db.Accounts.Add(account);
+            db.AccountStats.Add(new AccountStats
+            {
+                AccountId = account.Id,
+                GamesPlayed = 42,
+                PokerHandsPlayed = 118,
+                PokerHandsWon = 74,
+                MichiganRoundsWon = 16,
+            });
+            foreach (var type in new[]
+            {
+                AchievementType.PokerPot25,
+                AchievementType.PokerPot50,
+                AchievementType.MichiganRoundWin,
+                AchievementType.PokerFullHouse,
+            })
+            {
+                db.AccountAchievements.Add(new AccountAchievement
+                {
+                    AccountId = account.Id,
+                    Type = type,
+                    UnlockedAt = now,
+                });
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return Results.Ok(new SessionResponse(issuer.Issue(account.Id.ToString(), account.Username, isGuest: false)));
+    });
+}
+
 app.MapPost("/auth/google", async (GoogleRequest request, IGoogleTokenValidator validator,
     IAccountRepository accounts, SessionTokenIssuer issuer, CancellationToken cancellationToken) =>
 {
@@ -165,6 +230,9 @@ app.MapPost("/auth/google", async (GoogleRequest request, IGoogleTokenValidator 
 
     var account = await accounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
     if (account is null) return Results.Ok(new GoogleAuthResponse(NeedsUsername: true, Token: null));
+
+    if (identity.Email is not null && identity.Email != account.Email)
+        await accounts.UpdateEmailAsync(account.Id, identity.Email, cancellationToken);
 
     var token = issuer.Issue(account.Id.ToString(), account.Username, isGuest: false);
     return Results.Ok(new GoogleAuthResponse(NeedsUsername: false, Token: token));
@@ -209,6 +277,9 @@ app.MapGet("/me", async (ClaimsPrincipal user, IAccountRepository accounts, Canc
 
     return Results.Ok(new MeResponse(displayName, Game.StartingChips, IsGuest: true));
 }).RequireAuthorization();
+
+app.MapProfileEndpoints(SessionMintPolicy);
+app.MapBillingEndpoints(SessionMintPolicy);
 
 app.MapHub<GameHub>(GameHubPath);
 

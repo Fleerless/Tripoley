@@ -16,6 +16,7 @@
 # -> Environments -> production -> Variables). None are secret:
 #   EB_ENVIRONMENT_NAME         tripoley-api-production
 #   VITE_HUB_URL                https://api.tripoley.jeffreyfleer.com/hubs/gamehub
+#   VITE_STRIPE_PUBLISHABLE_KEY pk_live_... (publishable, safe to expose in the SPA)
 #   S3_BUCKET                   tripoley.jeffreyfleer.com
 #   CLOUDFRONT_DISTRIBUTION_ID  the env's client CloudFront distribution id
 # These *repository* variables are shared by the build (release-please.yml) and
@@ -139,7 +140,12 @@ jobs:
         working-directory: tripoley-web
         env:
           VITE_HUB_URL: ${{ vars.VITE_HUB_URL }}
+          VITE_STRIPE_PUBLISHABLE_KEY: ${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_APP_VERSION: ${{ steps.version.outputs.value }}
+          VITE_ADSENSE_CLIENT: ${{ vars.VITE_ADSENSE_CLIENT }}
+          VITE_ADSENSE_SLOT_LANDING: ${{ vars.VITE_ADSENSE_SLOT_LANDING }}
+          VITE_ADSENSE_SLOT_LOBBY: ${{ vars.VITE_ADSENSE_SLOT_LOBBY }}
+          VITE_ADSENSE_TEST_MODE: ${{ vars.VITE_ADSENSE_TEST_MODE }}
         run: |
           npm ci
           npm run build

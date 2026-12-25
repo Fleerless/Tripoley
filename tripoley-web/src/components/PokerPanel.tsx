@@ -1,10 +1,25 @@
 import type { Game } from "../useGame";
+import { seatName } from "../lib/seats";
 import { usePokerShowdown } from "../usePokerShowdown";
 import { PokerBetting } from "./PokerBetting";
 import { PokerSelection } from "./PokerSelection";
 import { PokerShowdown } from "./PokerShowdown";
 
-export function PokerPanel({ game }: { game: Game }) {
+interface PokerSelectionControls {
+  pickedCount: number;
+  onConfirm: () => void;
+  onClear: () => void;
+}
+
+export function PokerPanel({
+  game,
+  onRefill,
+  selection,
+}: {
+  game: Game;
+  onRefill: () => void;
+  selection: PokerSelectionControls;
+}) {
   const gs = game.gameState;
   const { showdown, confirmed, confirm } = usePokerShowdown(gs ?? null, game.confirmPokerResult);
 
@@ -14,13 +29,16 @@ export function PokerPanel({ game }: { game: Game }) {
   const mySeatIndex = game.hand?.seatIndex ?? null;
 
   if (poker.phase === "SelectingCards") {
+    const waitingNames = poker.seats
+      .filter((s) => !s.hasSelected)
+      .map((s) => seatName(gs.seats, s.seatIndex));
     return (
       <PokerSelection
-        hand={game.hand?.hand ?? []}
-        selection={game.hand?.pokerSelection ?? null}
-        seats={poker.seats}
-        tableSeats={gs.seats}
-        onConfirm={game.selectPokerCards}
+        pickedCount={selection.pickedCount}
+        submitted={game.hand?.pokerSelection != null}
+        waitingNames={waitingNames}
+        onConfirm={selection.onConfirm}
+        onClear={selection.onClear}
       />
     );
   }
@@ -35,6 +53,7 @@ export function PokerPanel({ game }: { game: Game }) {
         myChips={myChips}
         legalActions={game.hand?.legalPokerActions ?? []}
         onAction={game.pokerAction}
+        onRefill={onRefill}
       />
     );
   }

@@ -8,12 +8,24 @@ interface SeatProps {
   position: { left: string; top: string };
   hand?: CardDto[];
   legalPlays?: CardDto[];
-  onPlay?: (card: CardDto) => void;
+  selectedCards?: CardDto[];
+  selecting?: boolean;
+  onCardClick?: (card: CardDto) => void;
 }
 
 const sameCard = (a: CardDto, b: CardDto) => a.suit === b.suit && a.rank === b.rank;
 
-export function Seat({ seat, isSelf, isTurn, position, hand, legalPlays = [], onPlay }: SeatProps) {
+export function Seat({
+  seat,
+  isSelf,
+  isTurn,
+  position,
+  hand,
+  legalPlays = [],
+  selectedCards = [],
+  selecting,
+  onCardClick,
+}: SeatProps) {
   const active = seat.presence === "Active";
   return (
     <div
@@ -39,14 +51,15 @@ export function Seat({ seat, isSelf, isTurn, position, hand, legalPlays = [], on
         </div>
       </div>
 
-      <div className={isSelf ? "seat-cards" : "seat-cards backs"}>
+      <div className={`${isSelf ? "seat-cards" : "seat-cards backs"}${selecting ? " selecting" : ""}`}>
         {isSelf && hand
           ? sortHand(hand).map((card) => (
               <Card
                 key={cardKey(card)}
                 card={card}
                 highlighted={legalPlays.some((p) => sameCard(p, card))}
-                onClick={onPlay ? () => onPlay(card) : undefined}
+                selected={selectedCards.some((c) => sameCard(c, card))}
+                onClick={onCardClick ? () => onCardClick(card) : undefined}
               />
             ))
           : Array.from({ length: seat.cardsRemaining }).map((_, i) => <Card key={i} back />)}

@@ -1,24 +1,28 @@
 namespace Tripoley.Api.Rooms;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Tripoley.Api.Stats;
+using Tripoley.Engine;
 
 
 public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
-    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
-    Random? random = null) : IRoomRegistry
+    TimeSpan? dealAnimationDuration = null, TimeSpan? revealDuration = null,
+    Random? random = null, OutcomeChannel? outcomes = null) : IRoomRegistry
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, Room> _roomByUser = new();
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
 
-    public Room Create()
+    public Room Create(int anteAmount = Game.DefaultAnteAmount, int betLimit = Game.DefaultBetLimit)
     {
         while (true)
         {
             string code = GenerateCode();
             var room = new Room(code, random: random, timeProvider: _time,
-                dealAnimationDuration: dealAnimationDuration, heartsRevealDuration: heartsRevealDuration);
+                dealAnimationDuration: dealAnimationDuration, revealDuration: revealDuration,
+                anteAmount: anteAmount, betLimit: betLimit);
             room.MemberAdded += userId => _roomByUser[userId] = room;
+            if (outcomes is not null) room.OutcomesProduced += outcomes.Publish;
             if (_rooms.TryAdd(code, room)) return room;
         }
     }

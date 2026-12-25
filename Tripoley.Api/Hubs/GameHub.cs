@@ -16,6 +16,10 @@ public sealed class GameHub(
     ILogger<GameHub> logger) : Hub
 {
     private const string LobbyGroup = "__lobby__";
+    private const int MinAnteAmount = 1;
+    private const int MaxAnteAmount = 5;
+    private const int MinRaiseLimit = 1;
+    private const int MaxRaiseLimit = 25;
 
     private string UserId => Context.UserIdentifier ?? throw new HubException("Not authenticated.");
 
@@ -53,11 +57,14 @@ public sealed class GameHub(
         await base.OnConnectedAsync();
     }
 
-    public async Task<RoomView> CreateRoom()
+    public async Task<RoomView> CreateRoom(int anteAmount = Game.DefaultAnteAmount, int maxRaise = Game.DefaultBetLimit)
     {
         RequireNotAlreadyInARoom();
 
-        var room = roomRegistry.Create();
+        int clampedAnte = Math.Clamp(anteAmount, MinAnteAmount, MaxAnteAmount);
+        int clampedRaise = Math.Clamp(maxRaise, MinRaiseLimit, MaxRaiseLimit);
+
+        var room = roomRegistry.Create(clampedAnte, clampedRaise);
         room.AddMember(UserId, DisplayName, AccountId);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, LobbyGroup);
@@ -107,36 +114,47 @@ public sealed class GameHub(
 
     private async Task BuyInAndStart(Room room)
     {
-        var buyIns = room.WalletAccountIds();
-        if (buyIns.Count == 0)
+        try
         {
+            var buyIns = room.WalletAccountIds();
+            if (buyIns.Count == 0)
+            {
+                if (!room.StartGame())
+                    throw new HubException("Can't start: need at least two players, all marked ready.");
+                return;
+            }
+
+            var result = await accounts.TryWithdrawAllAsync(buyIns, room.AntePerDeal);
+            switch (result.Status)
+            {
+                case BuyInResult.UnknownAccount:
+                    throw new HubException("Please sign in again.");
+                case BuyInResult.InsufficientFunds:
+                    throw new HubException($"You need at least {room.AntePerDeal} chips to join this table.");
+            }
+
+            room.ApplyBuyIns(result.Amounts);
+
             if (!room.StartGame())
             {
-                room.AbortStart();
+                await RefundAsync(result.Amounts);
                 throw new HubException("Can't start: need at least two players, all marked ready.");
             }
-            return;
-        }
 
-        switch (await accounts.TryBuyInAsync(buyIns, Game.StartingChips))
-        {
-            case BuyInResult.UnknownAccount:
-                room.AbortStart();
-                throw new HubException("Please sign in again.");
-            case BuyInResult.InsufficientFunds:
-                room.AbortStart();
-                throw new HubException("You don't have enough chips to join this game.");
+            var seated = room.WalletAccountIds().ToHashSet();
+            await RefundAsync(result.Amounts.Where(entry => !seated.Contains(entry.Key)));
         }
-
-        // StartGame mutates in-memory state (it deals), so it runs after the
-        // buy-in has committed; if it fails, refund every debited account.
-        if (!room.StartGame())
+        catch
         {
-            foreach (var accountId in buyIns)
-                await accounts.CreditAsync(accountId, Game.StartingChips);
             room.AbortStart();
-            throw new HubException("Can't start: need at least two players, all marked ready.");
+            throw;
         }
+    }
+
+    private async Task RefundAsync(IEnumerable<KeyValuePair<Guid, int>> amounts)
+    {
+        foreach (var (accountId, amount) in amounts)
+            await accounts.CreditAsync(accountId, amount);
     }
 
     public async Task AddBot()
@@ -205,6 +223,15 @@ public sealed class GameHub(
     {
         var room = GetRoomOrThrow();
         room.ConfirmPokerResult(UserId);
+
+        await BroadcastGameState(room);
+    }
+
+    public async Task Ante()
+    {
+        var room = GetRoomOrThrow();
+        if (!room.TryAnte(UserId))
+            throw new HubException("You don't owe an ante right now.");
 
         await BroadcastGameState(room);
     }
@@ -283,7 +310,8 @@ public sealed class GameHub(
 
     private IReadOnlyList<OpenRoomView> BuildOpenRooms() =>
         roomRegistry.OpenRooms()
-            .Select(room => new OpenRoomView(room.Code, room.Members().Count, Game.MaxPlayerCount))
+            .Select(room => new OpenRoomView(room.Code, room.Members().Count, Game.MaxPlayerCount,
+                room.AntePerDeal, room.MaxRaise))
             .ToList();
 
     private Task BroadcastGameProgress(Room room) => GameBroadcaster.BroadcastProgressAsync(Clients, room);

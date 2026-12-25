@@ -24,6 +24,30 @@ public class ChipPoolsTests
         Assert.Equal(Enum.GetValues<ChipPoolType>().Length, pools.AnteCost);
     }
     [Fact]
+    public void AnteCost_WithACustomAnteAmount_ScalesByEveryLayoutSpace()
+    {
+        ChipPools pools = new ChipPools(anteAmount: 3);
+
+        Assert.Equal(3, pools.AnteAmount);
+        Assert.Equal(3 * ChipPools.PoolCount, pools.AnteCost);
+    }
+    [Fact]
+    public void AddAnte_WithACustomAnteAmount_PlacesThatManyChipsOnEverySpace()
+    {
+        ChipPools pools = new ChipPools(anteAmount: 3);
+        Player player = new Player(chipCount: 3 * ChipPools.PoolCount, name: "Jeff");
+
+        pools.AddAnte(player);
+
+        Assert.Equal(0, player.ChipCount);
+        Assert.All(Enum.GetValues<ChipPoolType>(), type => Assert.Equal(3, pools.Get(type).ChipCount));
+    }
+    [Fact]
+    public void Constructor_WithANonPositiveAnteAmount_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChipPools(anteAmount: 0));
+    }
+    [Fact]
     public void Get_ReturnsTheSamePoolInstanceEveryTime()
     {
         ChipPools pools = new ChipPools();

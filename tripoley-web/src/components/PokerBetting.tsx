@@ -9,6 +9,7 @@ interface PokerBettingProps {
   myChips: number;
   legalActions: PokerActionType[];
   onAction: (type: PokerActionType, amount: number) => void;
+  onRefill: () => void;
 }
 
 export function PokerBetting({
@@ -18,6 +19,7 @@ export function PokerBetting({
   myChips,
   legalActions,
   onAction,
+  onRefill,
 }: PokerBettingProps) {
   const myCommitted = poker.seats.find((s) => s.seatIndex === mySeatIndex)?.committed ?? 0;
   const toCall = poker.currentBet - myCommitted;
@@ -87,6 +89,11 @@ export function PokerBetting({
                 {canBet ? "Bet" : "Raise"} {clamped}
               </button>
             </span>
+          )}
+          {toCall > 0 && !can("Call") && (
+            <button type="button" className="poker-btn" onClick={onRefill}>
+              Refill
+            </button>
           )}
           {can("Fold") && (
             <button type="button" className="poker-btn poker-fold" onClick={() => onAction("Fold", 0)}>

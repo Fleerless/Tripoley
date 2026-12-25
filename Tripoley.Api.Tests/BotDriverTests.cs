@@ -42,6 +42,11 @@ public class BotDriverTests
     private static void DriveHuman(Room room, string userId)
     {
         Game game = room.Game!;
+        if (game.GamePhase == GamePhase.AwaitingAntes)
+        {
+            room.TryAnte(userId);
+            return;
+        }
         if (game.CurrentDeal is not { } deal) return;
         int seat = SeatOf(room, userId, deal);
         if (seat < 0) return;

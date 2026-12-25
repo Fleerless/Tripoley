@@ -2,7 +2,8 @@ namespace Tripoley.Api.Rooms;
 
 public interface IRoomRegistry
 {
-    Room Create();
+    Room Create(int anteAmount = Tripoley.Engine.Game.DefaultAnteAmount,
+        int betLimit = Tripoley.Engine.Game.DefaultBetLimit);
     Room? Find(string code);
     Room? FindByUserId(string userId);
     Room? Leave(string userId);

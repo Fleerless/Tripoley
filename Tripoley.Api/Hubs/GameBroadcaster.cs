@@ -16,11 +16,12 @@ public static class GameBroadcaster
 
     public static async Task BroadcastGameStateAsync(IHubClients<IClientProxy> clients, Room room)
     {
+        int? anteSecondsRemaining = room.AnteSecondsRemaining();
         var (state, hands) = room.ReadGame((game, members) =>
         {
             var connected = members.ToDictionary(member => member.Player.Id, member => member.IsConnected);
             var botIds = members.Where(member => member.IsBot).Select(member => member.Player.Id).ToHashSet();
-            var stateView = GameStateProjector.ToGameStateView(game, connected, botIds);
+            var stateView = GameStateProjector.ToGameStateView(game, connected, botIds, anteSecondsRemaining);
             var handViews = members
                 .Select(member => (member.UserId, View: GameStateProjector.ToSelfView(game, member.Player.Id)))
                 .ToList();

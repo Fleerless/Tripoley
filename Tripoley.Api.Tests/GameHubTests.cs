@@ -73,7 +73,7 @@ public class GameHubTests
     private const string LobbyGroup = "__lobby__";
 
     private static InMemoryRoomRegistry NewRegistry() =>
-        new(dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero, random: new Random(1));
+        new(dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero, random: new Random(1));
 
     private static Room StartedRoom(IRoomRegistry registry)
     {
@@ -100,6 +100,32 @@ public class GameHubTests
         Assert.NotNull(room);
         Assert.NotNull(room!.FindMember("c1"));
         await groups.Received().AddToGroupAsync("c1", view.Code, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateRoom_CarriesTheChosenStakesOntoTheRoomAndView()
+    {
+        var registry = NewRegistry();
+        var hub = BuildHub(registry, "c1", out _, out _);
+
+        RoomView view = await hub.CreateRoom(anteAmount: 2, maxRaise: 20);
+
+        Assert.Equal(2 * ChipPools.PoolCount, view.AntePerDeal);
+        Assert.Equal(20, view.MaxRaise);
+        Assert.Equal(2, registry.Find(view.Code)!.AnteAmount);
+        Assert.Equal(20, registry.Find(view.Code)!.MaxRaise);
+    }
+
+    [Fact]
+    public async Task CreateRoom_ClampsOutOfRangeStakes()
+    {
+        var registry = NewRegistry();
+        var hub = BuildHub(registry, "c1", out _, out _);
+
+        RoomView view = await hub.CreateRoom(anteAmount: 999, maxRaise: 0);
+
+        Assert.Equal(5 * ChipPools.PoolCount, view.AntePerDeal);
+        Assert.Equal(1, view.MaxRaise);
     }
 
     [Fact]
@@ -185,6 +211,23 @@ public class GameHubTests
     }
 
     [Fact]
+    public async Task Ante_WhenNotInARoom_Throws()
+    {
+        var hub = BuildHub(NewRegistry(), "nobody", out _, out _);
+        await Assert.ThrowsAsync<HubException>(() => hub.Ante());
+    }
+
+    [Fact]
+    public async Task Ante_WhenNoAnteIsOwed_Throws()
+    {
+        var registry = NewRegistry();
+        StartedRoom(registry);
+        var hub = BuildHub(registry, "c0", out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.Ante());
+    }
+
+    [Fact]
     public async Task StartGame_WithoutEnoughReadyPlayers_Throws()
     {
         var registry = NewRegistry();
@@ -220,8 +263,8 @@ public class GameHubTests
         room.SetReady("c0", true);
         room.SetReady("c1", true);
         accounts = Substitute.For<IAccountRepository>();
-        accounts.TryBuyInAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(buyIn);
+        accounts.TryWithdrawAllAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new WithdrawAllResult(buyIn, new Dictionary<Guid, int>()));
         return (registry, room);
     }
 
@@ -234,8 +277,8 @@ public class GameHubTests
         await hub.StartGame();
 
         Assert.Equal(RoomState.InProgress, room.State);
-        await accounts.Received(1).TryBuyInAsync(
-            Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 2), Game.StartingChips, Arg.Any<CancellationToken>());
+        await accounts.Received(1).TryWithdrawAllAsync(
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 2), room.AntePerDeal, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -260,6 +303,68 @@ public class GameHubTests
 
         Assert.Contains("sign in again", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(RoomState.Lobby, room.State);
+    }
+
+    [Fact]
+    public async Task StartGame_WhenAWalletMemberLeavesDuringBuyIn_RefundsOnlyTheirWithdrawnChips()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        var alice = Guid.NewGuid();
+        var bob = Guid.NewGuid();
+        var carol = Guid.NewGuid();
+        room.AddMember("c0", "Alice", alice);
+        room.AddMember("c1", "Bob", bob);
+        room.AddMember("c2", "Carol", carol);
+        room.SetReady("c0", true);
+        room.SetReady("c1", true);
+        room.SetReady("c2", true);
+
+        var amounts = new Dictionary<Guid, int> { [alice] = 300, [bob] = 300, [carol] = 300 };
+        var accounts = Substitute.For<IAccountRepository>();
+        accounts.TryWithdrawAllAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                room.Leave("c2");
+                return new WithdrawAllResult(BuyInResult.Success, amounts);
+            });
+        var hub = BuildHub(registry, "c0", accounts, out _, out _);
+
+        await hub.StartGame();
+
+        Assert.Equal(RoomState.InProgress, room.State);
+        await accounts.Received(1).CreditAsync(carol, 300, Arg.Any<CancellationToken>());
+        await accounts.DidNotReceive().CreditAsync(alice, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await accounts.DidNotReceive().CreditAsync(bob, Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StartGame_WhenStartFailsAfterBuyIn_RefundsEveryWithdrawnAmount()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        var alice = Guid.NewGuid();
+        var bob = Guid.NewGuid();
+        room.AddMember("c0", "Alice", alice);
+        room.AddMember("c1", "Bob", bob);
+        room.SetReady("c0", true);
+        room.SetReady("c1", true);
+
+        var amounts = new Dictionary<Guid, int> { [alice] = 150, [bob] = 250 };
+        var accounts = Substitute.For<IAccountRepository>();
+        accounts.TryWithdrawAllAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                room.SetReady("c1", false);
+                return new WithdrawAllResult(BuyInResult.Success, amounts);
+            });
+        var hub = BuildHub(registry, "c0", accounts, out _, out _);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.StartGame());
+
+        Assert.Equal(RoomState.Lobby, room.State);
+        await accounts.Received(1).CreditAsync(alice, 150, Arg.Any<CancellationToken>());
+        await accounts.Received(1).CreditAsync(bob, 250, Arg.Any<CancellationToken>());
     }
 
     [Fact]

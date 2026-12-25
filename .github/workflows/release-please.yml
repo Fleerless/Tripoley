@@ -19,11 +19,18 @@ permissions:
   contents: write
   pull-requests: write
 
+# Serialize runs so a docs push and a concurrent release-please branch rebuild
+# cannot interleave on the release PR branch.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -96,3 +103,131 @@ jobs:
               --source-bundle "S3Bucket=${EB_BUCKET},S3Key=${EB_APPLICATION}/${VERSION}.zip" \
               --no-process
           fi
+
+  # Every time release-please creates or updates the version-bump PR, generate the
+  # docs INTO that PR: refresh the screenshots from the live UI and, on minor/major
+  # bumps, draft the README from the changelog, then commit onto the release branch.
+  # Merging the version PR ships the docs with it. Never pushes to develop directly.
+  docs:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pr != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: tripoley
+          POSTGRES_PASSWORD: tripoley
+          POSTGRES_DB: tripoley
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tripoley"
+          --health-interval 5s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ fromJson(needs.release-please.outputs.pr).headBranchName }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Read the pending version
+        id: version
+        run: echo "value=$(jq -r '."."' .release-please-manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Start the API
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5106
+          ConnectionStrings__Tripoley: "Host=localhost;Port=5432;Database=tripoley;Username=tripoley;Password=tripoley"
+        run: |
+          dotnet run --project Tripoley.Api > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5106/version >/dev/null && exit 0; sleep 2; done
+          echo "API did not start" >&2; cat /tmp/api.log; exit 1
+
+      - name: Build and serve the web app
+        working-directory: tripoley-web
+        env:
+          VITE_HUB_URL: http://localhost:5106/hubs/gamehub
+        run: |
+          npm ci
+          npm run build
+          npx vite preview --port 5173 --strictPort > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:5173 >/dev/null && exit 0; sleep 2; done
+          echo "Web preview did not start" >&2; cat /tmp/web.log; exit 1
+
+      - name: Capture screenshots
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run capture
+
+      - name: Mint an Anthropic access token via OIDC for minor and major releases
+        if: ${{ endsWith(steps.version.outputs.value, '.0') }}
+        env:
+          AUDIENCE: https://api.anthropic.com
+          FEDERATION_RULE_ID: fdrl_01YCHjfwx8bu6R8pEG4mRghu
+          ORGANIZATION_ID: 583d827c-be96-4eab-9540-47ae6f4aad14
+          SERVICE_ACCOUNT_ID: svac_01MM6ZRLZgQLDyij4ytm5cGC
+          WORKSPACE_ID: wrkspc_01FAHfD99ZLs5voYTeVjoTJD
+        run: |
+          set -euo pipefail
+          JWT=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -er '.value')
+          [ -n "$JWT" ]
+          echo "Presented OIDC claims:"
+          printf '%s' "$JWT" | python3 -c "import sys,base64,json; p=sys.stdin.read().strip().split('.')[1]; p+='='*(-len(p)%4); d=json.loads(base64.urlsafe_b64decode(p)); print(json.dumps({k:d.get(k) for k in ('aud','iss','sub','repository_owner','ref')}))" || true
+          RESP=$(jq -n \
+            --arg assertion "$JWT" \
+            --arg rule "$FEDERATION_RULE_ID" \
+            --arg org "$ORGANIZATION_ID" \
+            --arg sa "$SERVICE_ACCOUNT_ID" \
+            --arg ws "$WORKSPACE_ID" \
+            '{grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:$assertion,federation_rule_id:$rule,organization_id:$org,service_account_id:$sa,workspace_id:$ws}' \
+            | curl -sS -w $'\n%{http_code}' https://api.anthropic.com/v1/oauth/token \
+                -H "content-type: application/json" --data @-)
+          CODE=$(printf '%s' "$RESP" | tail -n1)
+          BODY=$(printf '%s' "$RESP" | sed '$d')
+          if [ "$CODE" != "200" ]; then
+            echo "Anthropic token exchange failed (HTTP $CODE): $BODY" >&2
+            exit 1
+          fi
+          ACCESS_TOKEN=$(printf '%s' "$BODY" | jq -er '.access_token')
+          [ -n "$ACCESS_TOKEN" ]
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "ANTHROPIC_AUTH_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Draft README text for minor and major releases
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if [ "${VERSION##*.}" = "0" ]; then
+            cd tooling/readme-bot && npm ci && node update-readme.mjs
+          else
+            echo "Patch release $VERSION; refreshing screenshots only."
+          fi
+
+      - name: Commit the docs onto the release PR branch
+        if: ${{ !cancelled() }}
+        env:
+          BRANCH: ${{ fromJson(needs.release-please.outputs.pr).headBranchName }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots README.md
+          if git diff --cached --quiet; then
+            echo "No docs changes to commit."
+            exit 0
+          fi
+          git commit -m "docs: refresh screenshots and README for v${{ steps.version.outputs.value }}"
+          git push --force-with-lease origin "HEAD:${BRANCH}"

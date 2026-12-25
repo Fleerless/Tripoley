@@ -1,0 +1,27 @@
+export interface Screen {
+  name: string;
+  alt: string;
+}
+
+export const SCREENS = {
+  welcome: {
+    name: "welcome",
+    alt: "Welcome card with Google sign-in and guest play",
+  },
+  lobby: {
+    name: "lobby",
+    alt: "In-room lobby with bot opponents and ready-up",
+  },
+  table: {
+    name: "table",
+    alt: "The neon Tripoley mat mid-deal: the pools, player seats with chip stacks, and poker card selection",
+  },
+  profile: {
+    name: "profile",
+    alt: "Player profile page: bank, games played, poker win rate, and achievements",
+  },
+  howToPlay: {
+    name: "how-to-play",
+    alt: "Public how-to-play page explaining the Hearts, Poker, and Michigan Rummy phases",
+  },
+} satisfies Record<string, Screen>;

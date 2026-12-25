@@ -3,10 +3,12 @@ namespace Tripoley.Engine;
 public enum GamePhase
 {
     WaitingForDeal,
+    AwaitingAntes,
     DealComplete,
     HeartsInProgress,
     PokerInProgress,
     MichiganRummyInProgress,
+    MichiganComplete,
     GameComplete
 }
 
@@ -15,28 +17,34 @@ public class Game
     private readonly Dictionary<Guid, Player> _players;
     private readonly List<Guid> _seatOrder;
     private readonly HashSet<Guid> _abandoned = [];
+    private HashSet<Guid> _antesOwed = [];
     private readonly Random _random;
     private Guid _dealerId;
     public Deal? CurrentDeal { get; private set; }
     public int DealNumber { get; private set; }
     public GamePhase GamePhase  { get; private set; } = GamePhase.WaitingForDeal;
-    public ChipPools Pools { get; } = new();
+    public ChipPools Pools { get; }
     public IReadOnlyList<HeartsAward>? CurrentHeartsAwards { get; private set; }
     public const int MinPlayerCount = 2;
     public const int MaxPlayerCount = 9;
     public const int StartingChips = 100;
     public const int DefaultBetLimit = 10;
+    public const int DefaultAnteAmount = 1;
     public MichiganRound? CurrentMichiganRound { get; private set; }
     public PokerRound? CurrentPokerRound { get; private set; }
     public IReadOnlyList<PokerAward>? CurrentPokerAwards { get; private set; }
+    public MichiganSettlement? CurrentMichiganSettlement { get; private set; }
     private readonly int _betLimit;
-    public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit)
+    private readonly List<GameOutcome> _outcomes = [];
+    public Game(IEnumerable<Player> players, Random? random = null, int betLimit = DefaultBetLimit,
+        int anteAmount = DefaultAnteAmount)
     {
         ArgumentNullException.ThrowIfNull(players);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(betLimit);
 
         _random = random ?? Random.Shared;
         _betLimit = betLimit;
+        Pools = new ChipPools(anteAmount);
         _players = new Dictionary<Guid, Player>();
         _seatOrder = new List<Guid>();
 
@@ -54,12 +62,52 @@ public class Game
     public void StartNewDeal()
     {
         if (GamePhase != GamePhase.WaitingForDeal) return;
+        DealToEligiblePlayers();
+    }
 
-        var eligible = _seatOrder
+    public void OpenAnteGate(IReadOnlySet<Guid>? refillable = null)
+    {
+        if (GamePhase != GamePhase.WaitingForDeal) return;
+
+        var owing = _seatOrder
+            .Select(id => _players[id])
+            .Where(p => !_abandoned.Contains(p.Id)
+                && (p.ChipCount >= Pools.AnteCost || refillable?.Contains(p.Id) == true))
+            .ToList();
+        if (owing.Count < MinPlayerCount)
+        {
+            GamePhase = GamePhase.GameComplete;
+            CurrentDeal = null;
+            return;
+        }
+
+        _antesOwed = owing.Select(player => player.Id).ToHashSet();
+        GamePhase = GamePhase.AwaitingAntes;
+    }
+
+    public bool OwesAnte(Guid playerId) =>
+        GamePhase == GamePhase.AwaitingAntes && _antesOwed.Contains(playerId);
+
+    public bool TryAnte(Guid playerId)
+    {
+        if (GamePhase != GamePhase.AwaitingAntes) return false;
+        if (!_antesOwed.Contains(playerId)) return false;
+        if (_players[playerId].ChipCount < Pools.AnteCost) return false;
+
+        _antesOwed.Remove(playerId);
+        if (_antesOwed.Count == 0) DealToEligiblePlayers();
+        return true;
+    }
+
+    private List<Player> EligiblePlayers() =>
+        _seatOrder
             .Select(id => _players[id])
             .Where(p => p.ChipCount >= Pools.AnteCost && !_abandoned.Contains(p.Id))
             .ToList();
 
+    private void DealToEligiblePlayers()
+    {
+        var eligible = EligiblePlayers();
         if (eligible.Count < MinPlayerCount)
         {
             GamePhase = GamePhase.GameComplete;
@@ -67,7 +115,7 @@ public class Game
             return;
         }
 
-        _dealerId = _dealerId == Guid.Empty 
+        _dealerId = _dealerId == Guid.Empty
             ? eligible[0].Id
             : NextEligibleDealer(_dealerId, eligible);
 
@@ -80,6 +128,7 @@ public class Game
         DealNumber++;
         CurrentPokerRound = null;
         CurrentPokerAwards = null;
+        CurrentMichiganSettlement = null;
         GamePhase = GamePhase.DealComplete;
     }
     public void StartHeartsPhase()
@@ -88,6 +137,14 @@ public class Game
 
         GamePhase = GamePhase.HeartsInProgress;
         CurrentHeartsAwards = HeartsEvaluator.Settle(CurrentDeal, Pools);
+        _outcomes.Add(new HeartsSettled(CurrentHeartsAwards));
+    }
+
+    public IReadOnlyList<GameOutcome> DrainOutcomes()
+    {
+        GameOutcome[] drained = [.. _outcomes];
+        _outcomes.Clear();
+        return drained;
     }
     public void StartPokerPhase()
     {
@@ -161,24 +218,35 @@ public class Game
     private void SettlePokerRound()
     {
         PokerRound round = CurrentPokerRound!;
-        IReadOnlyDictionary<int, PokerHandRank> contenders = round.Contenders();
+        int[] dealtIn = [.. Enumerable.Range(0, CurrentDeal!.Seats.Count)];
 
-        if (contenders.Count == 1)
+        if (round.ContenderCount == 1)
         {
-            Player soleWinner = CurrentDeal!.Seats[round.WinnerIndex!.Value].Player;
-            Pools.Pot.Award(soleWinner, Pools.Pot.ChipCount);
+            int winnerSeat = round.WinnerIndex!.Value;
+            int potChips = Pools.Pot.ChipCount;
+            Pools.Pot.Award(CurrentDeal.Seats[winnerSeat].Player, potChips);
+            _outcomes.Add(new PokerRoundResolved(dealtIn, [new PokerSeatResult(winnerSeat, potChips, null, 0)]));
             return;
         }
 
+        IReadOnlyDictionary<int, PokerHandRank> contenders = round.Contenders();
         PotDistribution distribution = PotDistributor.Distribute(Pools.Pot.ChipCount, contenders);
         var awards = new List<PokerAward>();
+        var winners = new List<PokerSeatResult>();
         foreach (int seatIndex in contenders.Keys)
         {
             int chips = distribution.Payouts.GetValueOrDefault(seatIndex);
-            if (chips > 0) Pools.Pot.Award(CurrentDeal!.Seats[seatIndex].Player, chips);
+            if (chips > 0)
+            {
+                Pools.Pot.Award(CurrentDeal.Seats[seatIndex].Player, chips);
+                PokerHandRank rank = contenders[seatIndex];
+                int beaten = contenders.Values.Count(other => other.CompareTo(rank) < 0);
+                winners.Add(new PokerSeatResult(seatIndex, chips, rank.Category, beaten));
+            }
             awards.Add(new PokerAward(seatIndex, chips, round.SelectedCards(seatIndex)!));
         }
         CurrentPokerAwards = awards;
+        _outcomes.Add(new PokerRoundResolved(dealtIn, winners));
     }
 
     public void StartMichiganRound()
@@ -195,11 +263,15 @@ public class Game
 
     public void SettleMichiganRound()
     {
+        var payments = new List<MichiganPayment>();
+
         if (CurrentMichiganRound!.WinnerIndex is int winnerIndex)
         {
             var winner = CurrentDeal!.Seats[winnerIndex].Player;
 
+            int kittyChips = Pools.Get(ChipPoolType.Kitty).ChipCount;
             Pools.ClaimChips(ChipPoolType.Kitty, winner);
+            _outcomes.Add(new MichiganRoundWon(winnerIndex));
 
             for (int i = 0; i < CurrentDeal.Seats.Count; i ++)
             {
@@ -207,18 +279,31 @@ public class Game
 
                 Player player = CurrentDeal.Seats[i].Player;
                 int remainingCards = CurrentDeal.Seats[i].Hand.CardsRemaining;
-                
-                CollectPerCard(player, remainingCards, winner.AddChips);
+
+                int paid = CollectPerCard(player, remainingCards, winner.AddChips);
+                if (paid > 0) payments.Add(new MichiganPayment(i, paid));
             }
+
+            CurrentMichiganSettlement = new MichiganSettlement(winnerIndex, kittyChips, payments);
         }
         else
         {
             ChipPool kitty = Pools.Get(ChipPoolType.Kitty);
-            foreach (Seat seat in CurrentDeal!.Seats)
+            int kittyBefore = kitty.ChipCount;
+            for (int i = 0; i < CurrentDeal!.Seats.Count; i++)
             {
-                CollectPerCard(seat.Player, seat.Hand.CardsRemaining, kitty.AddChips);  
+                Seat seat = CurrentDeal.Seats[i];
+                int paid = CollectPerCard(seat.Player, seat.Hand.CardsRemaining, kitty.AddChips);
+                if (paid > 0) payments.Add(new MichiganPayment(i, paid));
             }
+
+            CurrentMichiganSettlement = new MichiganSettlement(null, kitty.ChipCount - kittyBefore, payments);
         }
+    }
+
+    public void EndMichiganSummary()
+    {
+        if (GamePhase == GamePhase.MichiganComplete) GamePhase = GamePhase.WaitingForDeal;
     }
 
     public bool TryPlayCard(int playerIndex, Card card)
@@ -230,7 +315,7 @@ public class Game
         if (played && CurrentMichiganRound.Phase == RoundPhase.RoundComplete)
         {
             SettleMichiganRound();
-            GamePhase = GamePhase.WaitingForDeal;
+            GamePhase = GamePhase.MichiganComplete;
         }
         return played;
     }
@@ -259,11 +344,16 @@ public class Game
         if (phaseBeforeReevaluation == GamePhase.MichiganRummyInProgress && CurrentMichiganRound!.IsComplete)
         {
             SettleMichiganRound();
-            GamePhase = GamePhase.WaitingForDeal;
+            GamePhase = GamePhase.MichiganComplete;
         }
         else if (phaseBeforeReevaluation == GamePhase.PokerInProgress)
         {
             OnPokerProgress(pokerPhaseBefore!.Value);
+        }
+        else if (phaseBeforeReevaluation == GamePhase.AwaitingAntes)
+        {
+            _antesOwed.Remove(playerId);
+            if (_antesOwed.Count == 0) DealToEligiblePlayers();
         }
     }
 
@@ -315,11 +405,12 @@ public class Game
         }
     }
 
-    private static void CollectPerCard(Player payer, int cardCount, Action<int> deposit)
+    private static int CollectPerCard(Player payer, int cardCount, Action<int> deposit)
     {
         int payment = Math.Min(cardCount, payer.ChipCount);
         payer.TryRemoveChips(payment);
         deposit(payment);
+        return payment;
     }
 
     private Guid NextEligibleDealer(Guid currentDealerId, IReadOnlyList<Player> eligible)

@@ -6,12 +6,14 @@ import { Card, cardKey, sortHand } from "./Card";
 interface HandDockProps {
   hand: CardDto[];
   legalPlays: CardDto[];
-  onPlay?: (card: CardDto) => void;
+  selectedCards?: CardDto[];
+  selecting?: boolean;
+  onCardClick?: (card: CardDto) => void;
 }
 
 const sameCard = (a: CardDto, b: CardDto) => a.suit === b.suit && a.rank === b.rank;
 
-export function HandDock({ hand, legalPlays, onPlay }: HandDockProps) {
+export function HandDock({ hand, legalPlays, selectedCards = [], selecting, onCardClick }: HandDockProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState(0);
 
@@ -31,7 +33,7 @@ export function HandDock({ hand, legalPlays, onPlay }: HandDockProps) {
     <div className="hand-dock">
       <div
         ref={trackRef}
-        className="hand-dock-track"
+        className={`hand-dock-track${selecting ? " selecting" : ""}`}
         style={{ "--dock-overlap": `${overlap}px` } as CSSProperties}
       >
         {cards.map((card) => (
@@ -39,7 +41,8 @@ export function HandDock({ hand, legalPlays, onPlay }: HandDockProps) {
             key={cardKey(card)}
             card={card}
             highlighted={legalPlays.some((p) => sameCard(p, card))}
-            onClick={onPlay ? () => onPlay(card) : undefined}
+            selected={selectedCards.some((c) => sameCard(c, card))}
+            onClick={onCardClick ? () => onCardClick(card) : undefined}
           />
         ))}
       </div>

@@ -33,16 +33,18 @@ interface CardProps {
   card?: CardDto;
   back?: boolean;
   highlighted?: boolean;
+  selected?: boolean;
   onClick?: () => void;
 }
 
-export function Card({ card, back, highlighted, onClick }: CardProps) {
+export function Card({ card, back, highlighted, selected, onClick }: CardProps) {
   const isRed = card ? card.suit === "Hearts" || card.suit === "Diamonds" : false;
   const className = [
     "card",
     back ? "card-back" : "card-face",
     isRed ? "red" : "",
     highlighted ? "card-playable" : "",
+    selected ? "card-selected" : "",
   ]
     .filter(Boolean)
     .join(" ");

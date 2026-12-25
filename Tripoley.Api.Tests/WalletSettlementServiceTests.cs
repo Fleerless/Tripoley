@@ -27,8 +27,12 @@ public class WalletSettlementServiceTests
             Task.FromResult<Account?>(null);
         public Task<Account> CreateAsync(string googleSubject, string username, string? email, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-        public Task<BuyInResult> TryBuyInAsync(IReadOnlyList<Guid> accountIds, int amount, CancellationToken cancellationToken = default) =>
-            Task.FromResult(BuyInResult.Success);
+        public Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new WithdrawAllResult(BuyInResult.Success, new Dictionary<Guid, int>()));
+        public Task<bool> UpdateProfileAsync(Guid id, string username, string? avatarKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task UpdateEmailAsync(Guid id, string? email, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private static (WalletSettlementService service, CountingAccounts accounts) Build()
