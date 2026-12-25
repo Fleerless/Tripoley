@@ -1,10 +1,15 @@
 # e2e
 
-A Playwright harness that captures the README screenshots by driving the real app through
-the guest flow (sign in, create room, add bots, ready up, start, deal). It writes
-`docs/screenshots/{welcome,lobby,table}.jpg`. It is also the seed of the end-to-end suite
-tracked by issue #17.
+A Playwright harness that captures the README screenshots by driving the real app. It writes
+`docs/screenshots/{welcome,lobby,table,profile,how-to-play}.jpg`, and is also the seed of the
+end-to-end suite tracked by issue #17.
 
+- **welcome / lobby / table** come from the guest flow (sign in, create room, add bots, ready up, start, deal).
+- **how-to-play** is the static `/how-to-play.html` page.
+- **profile** signs in as a seeded account via the API's Development-only `POST /auth/dev-login`
+  (so the shot shows realistic stats and achievements). The API must be running in Development.
+
+Every user-facing page/screen/modal should have a capture here; add new ones as pages are added.
 The canonical screen list lives in `screens.ts`. Add a screen by adding an entry there and a
 capture step in `capture.spec.ts`.
 

@@ -16,4 +16,12 @@ export const SCREENS = {
     name: "table",
     alt: "The neon Tripoley mat mid-deal: the pools, player seats with chip stacks, and poker card selection",
   },
+  profile: {
+    name: "profile",
+    alt: "Player profile page: bank, games played, poker win rate, and achievements",
+  },
+  howToPlay: {
+    name: "how-to-play",
+    alt: "Public how-to-play page explaining the Hearts, Poker, and Michigan Rummy phases",
+  },
 } satisfies Record<string, Screen>;

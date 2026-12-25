@@ -22,6 +22,10 @@ An original 1980s-vibe neon mat is the centerpiece. See the [live demo](https://
 | --- | --- |
 | ![Welcome card with Google sign-in and guest play](docs/screenshots/welcome.jpg) | ![In-room lobby with bot opponents and ready-up](docs/screenshots/lobby.jpg) |
 
+| Player profile | How to play |
+| --- | --- |
+| ![Player profile page: bank, games played, poker win rate, and achievements](docs/screenshots/profile.jpg) | ![Public how-to-play page explaining the Hearts, Poker, and Michigan Rummy phases](docs/screenshots/how-to-play.jpg) |
+
 ## What this project demonstrates
 
 - **Server-authoritative real-time multiplayer.** A SignalR hub validates every move against a pure game engine, so the client is a renderer, not a referee.
