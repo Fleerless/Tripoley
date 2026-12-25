@@ -34,7 +34,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private bool _startInitiated;
     private bool _walletSettled;
     private readonly HashSet<string> _appliedPurchases = [];
-    private WalletSettlement? _pendingLeaverRefund;
+    private readonly List<WalletSettlement> _pendingLeaverRefunds = [];
 
     public event Action<string>? MemberAdded;
     public event Action<IReadOnlyList<AccountEvent>>? OutcomesProduced;
@@ -259,13 +259,13 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
-    public WalletSettlement? TakePendingLeaverRefund()
+    public IReadOnlyList<WalletSettlement> TakePendingLeaverRefunds()
     {
         lock (_lock)
         {
-            var refund = _pendingLeaverRefund;
-            _pendingLeaverRefund = null;
-            return refund;
+            WalletSettlement[] refunds = [.. _pendingLeaverRefunds];
+            _pendingLeaverRefunds.Clear();
+            return refunds;
         }
     }
 
@@ -514,26 +514,56 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             {
                 Game.Abandon(member.Player.Id);
                 PublishOutcomesNoLock();
-                if (Game.GamePhase == GamePhase.GameComplete)
-                    State = RoomState.Completed;
-                else if (Game.GamePhase == GamePhase.WaitingForDeal)
-                    AdvanceToNextDealNoLock();
-                else if (Game.GamePhase == GamePhase.MichiganComplete)
-                    _transitionDeadline = _time.GetUtcNow() + _revealDuration;
-                else if (Game.GamePhase == GamePhase.DealComplete)
-                    BeginDealTransition();
-
-                if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
+                ApplyPostAbandonTransitionNoLock();
             }
             else if (State == RoomState.InProgress && member.AccountId is { } leaverAccount && !_walletSettled)
             {
-                _pendingLeaverRefund = new WalletSettlement(leaverAccount, member.Player.ChipCount);
+                _pendingLeaverRefunds.Add(new WalletSettlement(leaverAccount, member.Player.ChipCount));
             }
 
             _members.Remove(member);
             RefreshEmptySince();
             return true;
         }
+    }
+
+    public bool CashOutAtGate(string userId)
+    {
+        lock (_lock)
+        {
+            RoomMember? member = FindMemberNoLock(userId);
+            if (member is null) return false;
+
+            if (member.AccountId is { } leaverAccount && !_walletSettled)
+                _pendingLeaverRefunds.Add(new WalletSettlement(leaverAccount, member.Player.ChipCount));
+
+            if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id))
+            {
+                Game.Abandon(member.Player.Id, forfeitChips: false);
+                PublishOutcomesNoLock();
+                ApplyPostAbandonTransitionNoLock();
+            }
+
+            _members.Remove(member);
+            RefreshEmptySince();
+            return true;
+        }
+    }
+
+    private void ApplyPostAbandonTransitionNoLock()
+    {
+        if (Game is null) return;
+
+        if (Game.GamePhase == GamePhase.GameComplete)
+            State = RoomState.Completed;
+        else if (Game.GamePhase == GamePhase.WaitingForDeal)
+            AdvanceToNextDealNoLock();
+        else if (Game.GamePhase == GamePhase.MichiganComplete)
+            _transitionDeadline = _time.GetUtcNow() + _revealDuration;
+        else if (Game.GamePhase == GamePhase.DealComplete)
+            BeginDealTransition();
+
+        if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
     }
 
     // Keep `read` CPU-only: no I/O, so the lock is never held across an await.

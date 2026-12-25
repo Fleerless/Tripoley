@@ -322,13 +322,13 @@ public class Game
 
     public bool IsAbandoned(Guid playerId) => _abandoned.Contains(playerId);
 
-    public void Abandon(Guid playerId)
+    public void Abandon(Guid playerId, bool forfeitChips = true)
     {
         if (GamePhase == GamePhase.GameComplete) return;
 
         _abandoned.Add(playerId);
         DiscardHandToWidow(playerId);
-        ForfeitChipsToPools(playerId);
+        if (forfeitChips) ForfeitChipsToPools(playerId);
 
         GamePhase phaseBeforeReevaluation = GamePhase;
         PokerPhase? pokerPhaseBefore = CurrentPokerRound?.Phase;

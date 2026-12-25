@@ -377,6 +377,26 @@ public class RoomTests
     }
 
     [Fact]
+    public void CashOutAtGate_WhenEveryGateHumanTimesOut_RefundsAllChipsIncludingTheAutoWinnersSweptPools()
+    {
+        FakeTimeProvider time = new();
+        Room room = CreateStartedRoomWithAccounts(out Guid aliceAccount, out Guid bobAccount, time);
+        PlayOutRound(room);
+        room.AdvanceToNextDeal();
+
+        int totalBefore = TotalChips(room);
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        foreach (string userId in room.OverdueAnteUserIds())
+            room.CashOutAtGate(userId);
+
+        var refunds = room.TakePendingLeaverRefunds();
+        Assert.Equal(new HashSet<Guid> { aliceAccount, bobAccount }, refunds.Select(r => r.AccountId).ToHashSet());
+        Assert.Equal(totalBefore, refunds.Sum(r => r.Chips));
+        Assert.Empty(room.Members());
+    }
+
+    [Fact]
     public void TryTopUp_WhenTheRoomIsNotInProgressOrTheAccountIsNotSeated_ReturnsFalse()
     {
         Room lobby = new("ABCD");
@@ -721,6 +741,10 @@ public class RoomTests
         Player player = room.FindMember(userId)!.Player;
         player.TryRemoveChips(player.ChipCount);
     }
+
+    private static int TotalChips(Room room) =>
+        room.Members().Sum(member => member.Player.ChipCount)
+        + Enum.GetValues<ChipPoolType>().Sum(type => room.Game!.Pools.Get(type).ChipCount);
 
     private static void AddReadyMember(Room room, string userId, string name)
     {
