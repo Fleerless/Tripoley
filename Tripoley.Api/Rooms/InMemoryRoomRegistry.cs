@@ -48,6 +48,17 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
             Remove(room.Code);
         return room;
     }
+    public Room? CashOutAtGate(string userId)
+    {
+        if (!_roomByUser.TryGetValue(userId, out var room)) return null;
+
+        room.CashOutAtGate(userId);
+
+        _roomByUser.TryRemove(new KeyValuePair<string, Room>(userId, room));
+        if (!room.HasHumans())
+            Remove(room.Code);
+        return room;
+    }
     public IReadOnlyList<Room> OpenRooms()
     {
         return _rooms.Values.Where(room => room.State == RoomState.Lobby).ToList();

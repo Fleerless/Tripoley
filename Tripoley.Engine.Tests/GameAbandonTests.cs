@@ -27,6 +27,24 @@ public class GameAbandonTests
     }
 
     [Fact]
+    public void Abandon_WithoutForfeit_LeaverKeepsTheirStackAndOnlyThePoolAntesGoToTheSurvivor()
+    {
+        Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
+        Game game = CreateDealtGame(players);
+        EnterMichigan(game, firstLeaderIndex: 0);
+
+        // Each player anted 9, so the layout holds 18 chips and both sit on 91.
+        game.Abandon(players[1].Id, forfeitChips: false);
+
+        Assert.True(game.IsAbandoned(players[1].Id));
+        Assert.Equal(GamePhase.GameComplete, game.GamePhase);
+        Assert.Equal(0, TotalPoolChips(game));
+        // The leaver keeps their own 91-chip stack; the survivor sweeps only the 18 pool antes to land on 109.
+        Assert.Equal(109, players[0].ChipCount);
+        Assert.Equal(91, players[1].ChipCount);
+    }
+
+    [Fact]
     public void Abandon_WhenGameAlreadyComplete_IsANoOp()
     {
         Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
