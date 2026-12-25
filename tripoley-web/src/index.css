@@ -132,6 +132,12 @@ input {
   gap: 16px;
 }
 
+.landing-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .conn-status {
   display: flex;
   align-items: center;
