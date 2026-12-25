@@ -12,9 +12,9 @@ export function MichiganRecap({ summary, seats }: MichiganRecapProps) {
   return (
     <motion.div
       className="poker-panel poker-showdown michigan-recap"
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
+      initial={{ opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }}
+      animate={{ opacity: 1, scale: 1, x: "-50%", y: "-50%" }}
+      exit={{ opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }}
     >
       <div className="poker-title">Round Over</div>
       {winnerSeatIndex !== null ? (
