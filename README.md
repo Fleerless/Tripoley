@@ -133,7 +133,7 @@ Prerequisites: the **.NET 10 SDK**, **Node 22+**, and **Docker** (for the local 
 # PostgreSQL for accounts and the chip wallet
 docker compose up -d db
 
-# API (http://localhost:5106) — applies EF Core migrations on startup
+# API (http://localhost:5106), applies EF Core migrations on startup
 dotnet run --project Tripoley.Api
 
 # Web client (http://localhost:5173), in a second terminal
@@ -158,7 +158,7 @@ docker build -t tripoley-api .
 
 ## Game rules
 
-Gameplay follows the standard Tripoli / Tripoley rules published by Pagat: <https://www.pagat.com/stops/3in1.html>. A full deal is played in three phases in sequence — Hearts, Poker, and Michigan Rummy — and the engine implements all three end to end.
+Gameplay follows the standard Tripoli / Tripoley rules published by Pagat: <https://www.pagat.com/stops/3in1.html>. A full deal is played in three phases in sequence, Hearts, Poker, and Michigan Rummy, and the engine implements all three end to end.
 
 ## Roadmap
 
