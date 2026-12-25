@@ -61,7 +61,7 @@ export function HeartsReveal({ awards, seats, mySeatIndex, variant, onSkip }: He
   const ordered = orderFromSelf(seats, mySeatIndex);
   const positionOf = (seatIndex: number) => {
     const displayIndex = ordered.findIndex((s) => s.seatIndex === seatIndex);
-    return seatPosition(displayIndex < 0 ? 0 : displayIndex, ordered.length);
+    return seatPosition(displayIndex < 0 ? 0 : displayIndex);
   };
 
   return (
