@@ -44,9 +44,28 @@ describe("orderFromSelf", () => {
 });
 
 describe("seatPosition", () => {
-  it("places the first seat at bottom-center", () => {
-    const pos = seatPosition(0, 4);
+  it("places the self seat at bottom-center", () => {
+    const pos = seatPosition(0);
     expect(pos.left).toBe("50%");
     expect(pos.top).toBe("90%");
+  });
+
+  it("never places an opponent at top-center under the logo", () => {
+    const opponents = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => seatPosition(i));
+    const atTopCenter = opponents.some(
+      (p) => p.left === "50%" && Number.parseFloat(p.top) < 20,
+    );
+    expect(atTopCenter).toBe(false);
+  });
+
+  it("fills left then right in pairs that mirror each other", () => {
+    for (let pair = 0; pair < 4; pair++) {
+      const left = seatPosition(1 + pair * 2);
+      const right = seatPosition(2 + pair * 2);
+      expect(Number.parseFloat(left.left)).toBeLessThan(50);
+      expect(Number.parseFloat(right.left)).toBeGreaterThan(50);
+      expect(Number.parseFloat(right.top)).toBeCloseTo(Number.parseFloat(left.top));
+      expect(Number.parseFloat(right.left)).toBeCloseTo(100 - Number.parseFloat(left.left));
+    }
   });
 });
