@@ -1,8 +1,8 @@
 # Breaking changes between server and client
 
 Status: research and decision (issue #139). Scope here is "compare, evaluate,
-choose." Implementation of the chosen approach is deferred to follow-up issues
-(see "Recommendation" and "Follow-up work").
+choose." The decision is recorded in section 5; implementation of the chosen
+approach is deferred to the follow-up work in section 6.
 
 ## 1. The problem
 
@@ -136,7 +136,7 @@ comment), reinforced by the release CHANGELOG, and optionally by a CloudWatch to
 SNS email if a real version-mismatch connection is observed in production.** No
 new paid service is needed for any of that.
 
-## 5. Recommendation
+## 5. Decision (2026-12-25)
 
 Reject the registry and broker stacks (A3, A4). They are the textbook
 enterprise answer, but each assumes an IDL we do not use or adds a paid service,
@@ -144,44 +144,56 @@ which collides with both the "no unjustified complexity" rule and the budget.
 Borrow their core idea instead: run a compatibility check on the versioned
 contract artifact in CI, and keep a registry-like history in git.
 
-The recommended design is layered, cheapest first, and each layer is useful on
-its own:
+The chosen design is entirely build-time and release-time. It adds no runtime
+code, no new infrastructure, and no cost beyond CI minutes:
 
 1. **Make the threshold explicit** (section 3), tied to the `contracts.ts`
    surface, so "breaking" is objective rather than a judgment call.
-2. **Add a CI breaking-change detector** (A2). Extend the existing `contracts`
-   job: generate the contract, diff it against the base branch's committed
-   `contracts.ts`, and classify. A non-additive change fails the job with a
-   summary of exactly what broke and adds a `breaking-change` label (C1, C2).
-   This single job is the detection, the threshold enforcement, and the primary
-   notification, all inside the CI we already run.
+2. **CI breaking-change detector** (A2). Extend the existing `contracts` job:
+   generate the contract, diff it against the base branch's committed
+   `contracts.ts`, and classify against the section 3 taxonomy. A non-additive
+   change **fails the job** (C1) and adds a **`breaking-change` label and a PR
+   comment** that lists exactly what broke (C2). This one job is the detection,
+   the threshold enforcement, and the primary notification.
 3. **Record it** with the git history of `contracts.ts` (B2) plus a
-   breaking-changes section in the release notes (B1). No new store.
-4. **Keep the SemVer / Conventional Commits discipline** (A1) as the human
-   layer, with the CI detector as the backstop for the human who forgets to mark
-   a commit breaking.
-5. **Close the real runtime skew window (deferred):** publish a hash of the
-   contract surface alongside `/version`, bake the hash the client was built
-   against into the client, and on connect compare them. On mismatch the client
-   shows a "new version available, reload" prompt rather than failing silently.
-   Optionally emit the `client_contract_mismatch` metric (B4) with a CloudWatch
-   to SNS email alarm (C4).
+   breaking-changes section in the release notes and GitHub Release that
+   release-please already produces (B1, C3). No new store. The committed
+   `contracts.ts` diff per commit is the audit trail; an `@microsoft/api-extractor`
+   report file is an optional nicety, not required.
 
-Steps 1 to 4 are the "we detect, gate, and document breaking changes" story and
-cost nothing beyond CI minutes. Step 5 is the "and we handle version skew at
-runtime" story and is the only piece that touches production code and infra, so
-it is deliberately a separate, later effort.
+Conventional Commits and release-please remain the mechanism that feeds the
+CHANGELOG and release notes (B1, C3), so a breaking change should still be
+marked with `feat!:` or a `BREAKING CHANGE:` trailer. The difference from the
+earlier draft is that manual marking is no longer the detector of record: the CI
+job in step 2 is, and the commit marker is how that detected break is described
+to users in the release notes.
+
+### Explicitly out of scope
+
+Deliberately not chosen, to keep this build-time only:
+
+- The runtime contract-hash handshake and "new version available, reload" prompt
+  that would close the deploy-skew window at runtime.
+- Runtime observability of skew: the `client_contract_mismatch` log/metric (B4)
+  and a CloudWatch to SNS email alarm (C4).
+- A chat (Slack/Discord) webhook notification (C5).
+
+These remain valid future work if deploy skew ever proves to be a real
+user-facing problem, but nothing in the current traffic profile justifies the
+added runtime code and infra now.
 
 ## 6. Follow-up work
 
-These are the implementation issues this document recommends opening. They are
-not part of this research-only effort.
+The chosen design collapses to a single implementation issue, plus a small
+documentation convention:
 
-- CI breaking-change detector job over `contracts.ts`, with a `breaking-change`
-  label and a PR comment (steps 2 to 3).
-- Runtime contract-hash handshake and client reload prompt (step 5).
-- Optional: `client_contract_mismatch` CloudWatch metric and SNS email alarm
-  (step 5, observability half).
+- **CI breaking-change detector** job over `contracts.ts`: generate, diff
+  against the base branch, classify per section 3, and on a non-additive change
+  fail the job, add the `breaking-change` label, and post a PR comment listing
+  what broke (steps 2 and 3; covers A2, C1, C2).
+- **Release-notes convention**: ensure a detected breaking change is marked in
+  the commit (`feat!:` / `BREAKING CHANGE:`) so it lands in the CHANGELOG and
+  GitHub Release (B1, C3). The `contracts.ts` git history (B2) needs no new work.
 
 ## 7. References
 
