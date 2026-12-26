@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
-using Tripoley.Data;
 
-namespace Tripoley.Api.Tests;
+namespace Tripoley.Data.Tests;
 
-public sealed class EfAccountStatsRepositoryTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+[Collection("Postgres")]
+public sealed class EfAccountStatsRepositoryTests(PostgresFixture fixture)
 {
     private static string UniqueName() => $"u{Guid.NewGuid():N}"[..12];
 
