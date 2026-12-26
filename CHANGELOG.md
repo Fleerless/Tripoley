@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/Fleerless/Tripoley/compare/v0.3.1...v0.3.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* bot strength slider thumb reaches both ends (refs [#148](https://github.com/Fleerless/Tripoley/issues/148)) ([#149](https://github.com/Fleerless/Tripoley/issues/149)) ([d9d5229](https://github.com/Fleerless/Tripoley/commit/d9d5229a38887ee0aac8dbc2882548d1f138f794))
+
 ## [0.3.1](https://github.com/Fleerless/Tripoley/compare/v0.3.0...v0.3.1) (2026-12-26)
 
 
