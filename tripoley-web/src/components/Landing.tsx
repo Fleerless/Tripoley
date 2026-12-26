@@ -38,12 +38,17 @@ export function Landing({
 
   return (
     <div className="screen">
-      <ConnectionStatus connected={game.connected} error={game.error} />
+      <div className="landing-header">
+        <ConnectionStatus connected={game.connected} error={game.error} />
+        <a className="link-btn" href="/how-to-play.html">
+          how to play
+        </a>
+      </div>
 
       <div className="panel">
         <div className="whoami">
           <span className="field-label">
-            playing as <strong>{name}</strong>
+            <strong>{name}</strong>
             {identity.isGuest && " (guest)"}
           </span>
           <span>
@@ -52,9 +57,6 @@ export function Landing({
                 profile
               </button>
             )}
-            <a className="link-btn" href="/how-to-play.html">
-              how to play
-            </a>
             <button className="link-btn" onClick={onSignOut}>
               sign out
             </button>
@@ -67,7 +69,7 @@ export function Landing({
         <div className="create-room">
           <div className="stakes">
             <StakeSlider
-              label="ante (chips per pool)"
+              label="ante (per pool)"
               ariaLabel="ante per pool"
               min={1}
               max={5}

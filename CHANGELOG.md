@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.1](https://github.com/Fleerless/Tripoley/compare/v0.3.0...v0.3.1) (2026-12-26)
+
+
+### Features
+
+* **web:** make the game tablet-compatible with an 8-seat mat ([#140](https://github.com/Fleerless/Tripoley/issues/140)) ([e7f67f3](https://github.com/Fleerless/Tripoley/commit/e7f67f341572994a8df58fc8370c7dbb408a4161))
+
+
+### Bug Fixes
+
+* refund chips on ante-gate timeout instead of forfeiting ([#136](https://github.com/Fleerless/Tripoley/issues/136)) ([8913208](https://github.com/Fleerless/Tripoley/commit/891320867ef5dc0726b425944071aa68fffc4ac2))
+* **web:** tidy landing header layout for mobile and tablet ([#138](https://github.com/Fleerless/Tripoley/issues/138)) ([8467b73](https://github.com/Fleerless/Tripoley/commit/8467b73e4ea369b8b2bc0385ef1f255ba9e6bdf4)), closes [#135](https://github.com/Fleerless/Tripoley/issues/135)
+
+
+### Miscellaneous Chores
+
+* release 0.3.1 ([#146](https://github.com/Fleerless/Tripoley/issues/146)) ([d1635b2](https://github.com/Fleerless/Tripoley/commit/d1635b22bc381e4ccae45bc2442d27c84a71cc43)), closes [#143](https://github.com/Fleerless/Tripoley/issues/143)
+
 ## [0.3.0](https://github.com/Fleerless/Tripoley/compare/v0.2.0...v0.3.0) (2026-12-25)
 
 

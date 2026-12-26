@@ -7,5 +7,6 @@ module.exports = {
     // Bodies/footers here carry prose and URLs; don't hard-wrap them at 100.
     "body-max-line-length": [0, "always", 100],
     "footer-max-line-length": [0, "always", 100],
+    "subject-case": [0, "never", ["sentence-case", "start-case", "pascal-case", "upper-case"]],
   },
 };

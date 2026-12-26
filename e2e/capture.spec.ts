@@ -23,7 +23,11 @@ test("capture portfolio screenshots", async ({ page }) => {
   await page.getByRole("textbox").first().fill(GUEST_NAME);
   await page.getByRole("button", { name: /play as guest/i }).click();
 
-  await page.getByRole("button", { name: /create room/i }).click();
+  const createRoom = page.getByRole("button", { name: /create room/i });
+  await createRoom.waitFor();
+  await shoot(page, SCREENS.createGame.name);
+
+  await createRoom.click();
   const members = page.locator("ul.member-list li.member");
   await expect(members).toHaveCount(1);
 

@@ -1,7 +1,7 @@
 import { AnimatePresence, LayoutGroup } from "motion/react";
 import type { Game } from "../useGame";
-import { orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
-import { useIsMobile } from "../useIsMobile";
+import { OPPONENT_SEATS, orderFromSelf, partitionSeats, seatPosition } from "../lib/seats";
+import { useStackedTable } from "../useStackedTable";
 import { usePokerSelection } from "../usePokerSelection";
 import { refillReason, useRefillPrompt } from "../useRefillPrompt";
 import { useMuted, useShuffleSound, useTurnSound } from "../sound";
@@ -21,7 +21,7 @@ import { TurnBanner } from "./TurnBanner";
 export function Table({ game }: { game: Game }) {
   const gs = game.gameState;
   const mySeatIndex = game.hand?.seatIndex ?? null;
-  const isMobile = useIsMobile();
+  const stacked = useStackedTable();
   const { muted, toggleMuted } = useMuted();
   useShuffleSound(gs?.phase, muted);
 
@@ -65,7 +65,7 @@ export function Table({ game }: { game: Game }) {
     </button>
   );
 
-  if (isMobile) {
+  if (stacked) {
     const { opponents, self } = partitionSeats(gs?.seats ?? [], mySeatIndex);
     return (
       <LayoutGroup>
@@ -144,13 +144,22 @@ export function Table({ game }: { game: Game }) {
               seat={seat}
               isSelf={isSelf}
               isTurn={seat.seatIndex === gs?.currentTurnSeatIndex}
-              position={seatPosition(i, ordered.length)}
+              position={seatPosition(i)}
               hand={isSelf ? game.hand?.hand : undefined}
               legalPlays={isSelf ? selfLegalPlays : undefined}
               selectedCards={isSelf ? selfSelected : undefined}
               selecting={isSelf ? picking : undefined}
               onCardClick={isSelf ? selfOnCardClick : undefined}
             />
+          );
+        })}
+
+        {Array.from({ length: OPPONENT_SEATS + 1 - ordered.length }).map((_, k) => {
+          const { left, top } = seatPosition(ordered.length + k);
+          return (
+            <div key={`open-${k}`} className="seat seat-open" style={{ left, top }}>
+              <span className="seat-open-plate">Open</span>
+            </div>
           );
         })}
 

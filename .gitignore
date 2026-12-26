@@ -16,3 +16,7 @@ dry-solid-review.md
 # editor swap files
 *.swp
 *.swo
+
+# breaking-change detector scratch output
+/base-contracts.ts
+/report.md
