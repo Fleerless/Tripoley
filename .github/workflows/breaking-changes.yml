@@ -1,0 +1,69 @@
+name: breaking-changes
+
+on:
+  pull_request:
+    branches: [develop, production]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: breaking-changes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract the base-branch contract
+        run: |
+          git show "${{ github.event.pull_request.base.sha }}:tripoley-web/src/api/contracts.ts" \
+            > base-contracts.ts 2>/dev/null || : > base-contracts.ts
+
+      - name: Classify the contract diff
+        id: detect
+        run: |
+          set +e
+          node tooling/breaking-changes/detect.mjs base-contracts.ts tripoley-web/src/api/contracts.ts > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Flag the breaking change on the PR
+        if: steps.detect.outputs.status == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create breaking-change \
+            --color B60205 \
+            --description "Changes the client/server contract in a non-backward-compatible way" \
+            --force
+          gh pr edit "$PR" --add-label breaking-change
+          gh pr comment "$PR" --body-file report.md
+
+      - name: Clear the flag when no longer breaking
+        if: steps.detect.outputs.status == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR" --remove-label breaking-change 2>/dev/null || true
+
+      - name: Report the result
+        run: |
+          status="${{ steps.detect.outputs.status }}"
+          if [ "$status" = "0" ]; then echo "No breaking contract changes."; exit 0; fi
+          if [ "$status" = "2" ]; then echo "::error::Breaking contract change detected. See the PR comment."; exit 1; fi
+          echo "::error::The breaking-change detector failed to run (exit $status)."; exit 1

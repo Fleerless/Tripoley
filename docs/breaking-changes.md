@@ -182,18 +182,33 @@ These remain valid future work if deploy skew ever proves to be a real
 user-facing problem, but nothing in the current traffic profile justifies the
 added runtime code and infra now.
 
-## 6. Follow-up work
+## 6. Implementation
 
-The chosen design collapses to a single implementation issue, plus a small
-documentation convention:
+The chosen design is a single CI job plus a documentation convention.
 
-- **CI breaking-change detector** job over `contracts.ts`: generate, diff
-  against the base branch, classify per section 3, and on a non-additive change
-  fail the job, add the `breaking-change` label, and post a PR comment listing
-  what broke (steps 2 and 3; covers A2, C1, C2).
-- **Release-notes convention**: ensure a detected breaking change is marked in
+- **CI breaking-change detector** (issue #143): the `breaking-changes` workflow
+  (`.github/workflows/breaking-changes.yml`) runs on every pull request targeting
+  `develop` or `production`. It extracts the base branch's `contracts.ts`, runs
+  `tooling/breaking-changes/detect.mjs` to classify the diff against the section 3
+  taxonomy, and on a non-additive change fails the job, adds the `breaking-change`
+  label, and posts a PR comment listing exactly what broke (A2, C1, C2). Additive
+  changes pass and are listed for reference. The detector reads the committed
+  `contracts.ts`, which the existing `contracts` drift gate already proves matches
+  the C# source at that commit, so it needs no .NET on the runner.
+- **Release-notes convention**: a detected breaking change should be marked in
   the commit (`feat!:` / `BREAKING CHANGE:`) so it lands in the CHANGELOG and
   GitHub Release (B1, C3). The `contracts.ts` git history (B2) needs no new work.
+
+### Known limitation
+
+The detector classifies everything the generator puts in `contracts.ts`: DTO
+fields and their types and nullability, enum members, hub method names, and
+event names. It does **not** see hub method **parameter signatures**, because
+`ContractGen` emits only the method names (`HubMethods`), not their arguments. A
+parameter change is caught only insofar as it changes a DTO shape (the usual
+case here, since intents are passed as DTOs). A purely semantic change that keeps
+every shape identical is, by definition, invisible to a structural diff and must
+be caught in review and marked breaking by hand.
 
 ## 7. References
 
