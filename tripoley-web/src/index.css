@@ -119,6 +119,15 @@ input {
   margin: 0 4px;
 }
 
+input[type="range"] {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--amber);
+}
+
 /* lobby + landing screens: a centered column of neon panels that clears the fixed sign */
 .screen {
   position: relative;
@@ -405,8 +414,6 @@ input {
 .slider-row input[type="range"] {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  accent-color: var(--amber);
 }
 .slider-value {
   flex: 0 0 auto;
@@ -493,7 +500,6 @@ input {
 }
 .bot-strength input[type="range"] {
   flex: 1;
-  accent-color: var(--amber);
 }
 .bot-strength-value {
   flex: 0 0 48px;
