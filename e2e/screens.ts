@@ -8,6 +8,10 @@ export const SCREENS = {
     name: "welcome",
     alt: "Welcome card with Google sign-in and guest play",
   },
+  createGame: {
+    name: "create-game",
+    alt: "Create-game screen with ante and max-raise stake sliders, create room, join by code, and the open-rooms list",
+  },
   lobby: {
     name: "lobby",
     alt: "In-room lobby with bot opponents and ready-up",

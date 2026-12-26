@@ -27,6 +27,26 @@ public class GameAbandonTests
     }
 
     [Fact]
+    public void Abandon_WithoutForfeit_LeaverKeepsTheirStackAndOnlyThePoolsGoToTheSurvivor()
+    {
+        Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
+        Game game = CreateDealtGame(players);
+        EnterMichigan(game, firstLeaderIndex: 0);
+        int leaverStack = players[1].ChipCount;
+
+        game.Abandon(players[1].Id, forfeitChips: false);
+
+        Assert.True(game.IsAbandoned(players[1].Id));
+        Assert.Equal(GamePhase.GameComplete, game.GamePhase);
+        Assert.Equal(0, TotalPoolChips(game));
+        // Unlike a forfeit (which would zero the leaver), the leaver keeps their own stack; the survivor
+        // sweeps only the pools, so the 200 chips in play split between them rather than all landing on one.
+        Assert.True(leaverStack > 0);
+        Assert.Equal(leaverStack, players[1].ChipCount);
+        Assert.Equal(200 - leaverStack, players[0].ChipCount);
+    }
+
+    [Fact]
     public void Abandon_WhenGameAlreadyComplete_IsANoOp()
     {
         Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];

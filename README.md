@@ -18,13 +18,17 @@ An original 1980s-vibe neon mat is the centerpiece. See the [live demo](https://
 
 ![The neon Tripoley mat mid-deal: the pools, player seats with chip stacks, and poker card selection](docs/screenshots/table.jpg)
 
-| Welcome | Lobby |
+| Welcome | Create a game |
 | --- | --- |
-| ![Welcome card with Google sign-in and guest play](docs/screenshots/welcome.jpg) | ![In-room lobby with bot opponents and ready-up](docs/screenshots/lobby.jpg) |
+| ![Welcome card with Google sign-in and guest play](docs/screenshots/welcome.jpg) | ![Create-game screen with ante and max-raise stake sliders, create room, join by code, and the open-rooms list](docs/screenshots/create-game.jpg) |
 
-| Player profile | How to play |
+| Lobby | Player profile |
 | --- | --- |
-| ![Player profile page: bank, games played, poker win rate, and achievements](docs/screenshots/profile.jpg) | ![Public how-to-play page explaining the Hearts, Poker, and Michigan Rummy phases](docs/screenshots/how-to-play.jpg) |
+| ![In-room lobby with bot opponents and ready-up](docs/screenshots/lobby.jpg) | ![Player profile page: bank, games played, poker win rate, and achievements](docs/screenshots/profile.jpg) |
+
+| How to play |
+| --- |
+| ![Public how-to-play page explaining the Hearts, Poker, and Michigan Rummy phases](docs/screenshots/how-to-play.jpg) |
 
 ## What this project demonstrates
 
