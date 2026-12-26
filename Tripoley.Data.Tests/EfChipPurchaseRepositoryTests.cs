@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Time.Testing;
-using Tripoley.Data;
 
-namespace Tripoley.Api.Tests;
+namespace Tripoley.Data.Tests;
 
-public sealed class EfChipPurchaseRepositoryTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+[Collection("Postgres")]
+public sealed class EfChipPurchaseRepositoryTests(PostgresFixture fixture)
 {
     private static async Task<Account> NewAccount(TripoleyDbContext db) =>
         await new EfAccountRepository(db, new FakeTimeProvider())
