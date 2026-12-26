@@ -1,0 +1,10 @@
+{
+  "name": "tripoley-breaking-changes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Classifies contracts.ts changes as breaking or additive for CI (issue #143).",
+  "scripts": {
+    "detect": "node detect.mjs"
+  }
+}
