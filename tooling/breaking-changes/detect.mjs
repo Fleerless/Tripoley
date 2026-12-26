@@ -4,7 +4,7 @@ function parse(text) {
   const enums = new Map();
   const interfaces = new Map();
   const maps = new Map();
-  const lines = text.split("\n");
+  const lines = text.split(/\r?\n/);
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
