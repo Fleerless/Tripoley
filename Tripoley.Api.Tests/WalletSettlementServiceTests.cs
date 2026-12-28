@@ -21,11 +21,13 @@ public class WalletSettlementServiceTests
             return Task.CompletedTask;
         }
 
-        public Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default) =>
+        public Task<Account?> FindByExternalSubjectAsync(string externalSubject, CancellationToken cancellationToken = default) =>
             Task.FromResult<Account?>(null);
         public Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Account?>(null);
-        public Task<Account> CreateAsync(string googleSubject, string username, string? email, CancellationToken cancellationToken = default) =>
+        public Task<Account> CreateAsync(string externalSubject, string username, string? email, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
         public Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum, CancellationToken cancellationToken = default) =>
             Task.FromResult(new WithdrawAllResult(BuyInResult.Success, new Dictionary<Guid, int>()));

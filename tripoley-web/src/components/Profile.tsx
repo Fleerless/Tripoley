@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ProfileResponse } from "../api/contracts";
+import { deleteAccount } from "../api/session";
 import { ACHIEVEMENT_INFO } from "../lib/achievements";
 import { useProfile } from "../useProfile";
 import { Avatar, AvatarDialog } from "./AvatarPicker";
@@ -25,7 +26,14 @@ export function Profile({ onBack, onSessionChanged }: { onBack: () => void; onSe
         {loadError && <span className="field-error">{loadError}</span>}
         {!profile && !loadError && <p className="muted">loading...</p>}
         {profile && (
-          <ProfileBody profile={profile} saveError={saveError} saving={saving} save={save} reload={reload} />
+          <ProfileBody
+            profile={profile}
+            saveError={saveError}
+            saving={saving}
+            save={save}
+            reload={reload}
+            onSessionChanged={onSessionChanged}
+          />
         )}
       </div>
     </div>
@@ -38,20 +46,37 @@ function ProfileBody({
   saving,
   save,
   reload,
+  onSessionChanged,
 }: {
   profile: ProfileResponse;
   saveError: string | null;
   saving: boolean;
   save: (username: string, avatarKey: string | null) => Promise<boolean>;
   reload: () => Promise<void>;
+  onSessionChanged: () => void;
 }) {
   const [username, setUsername] = useState(profile.username);
   const [avatarKey, setAvatarKey] = useState(profile.avatarKey);
   const [pickingAvatar, setPickingAvatar] = useState(false);
   const [refilling, setRefilling] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const dirty = username.trim() !== profile.username || avatarKey !== profile.avatarKey;
   const unlockedCount = profile.achievements.filter((a) => a.unlocked).length;
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount();
+      onSessionChanged();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : String(e));
+      setDeleting(false);
+    }
+  };
 
   return (
     <>
@@ -77,7 +102,7 @@ function ProfileBody({
             maxLength={20}
             onChange={(e) => setUsername(e.target.value)}
           />
-          <span className="muted">{profile.email ?? "No email on file"} (from Google)</span>
+          <span className="muted">{profile.email ?? "No email on file"}</span>
         </div>
       </div>
 
@@ -161,6 +186,28 @@ function ProfileBody({
           onClose={() => setPickingAvatar(false)}
         />
       )}
+
+      <div className="danger-zone">
+        <h3>delete account</h3>
+        <p className="muted">
+          Permanently deletes your account, chip balance, stats and achievements. This cannot be undone.
+        </p>
+        {deleteError && <span className="field-error">{deleteError}</span>}
+        {confirmingDelete ? (
+          <div className="danger-confirm">
+            <button className="btn-danger" disabled={deleting} onClick={() => void confirmDelete()}>
+              {deleting ? "deleting..." : "delete forever"}
+            </button>
+            <button disabled={deleting} onClick={() => setConfirmingDelete(false)}>
+              cancel
+            </button>
+          </div>
+        ) : (
+          <button className="btn-danger" onClick={() => setConfirmingDelete(true)}>
+            delete my account
+          </button>
+        )}
+      </div>
     </>
   );
 }

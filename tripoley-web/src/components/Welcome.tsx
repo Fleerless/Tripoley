@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  appleCompleteUsername,
+  appleSignIn,
   googleCompleteUsername,
   googleSignIn,
   signInAsGuest,
 } from "../api/session";
 import { googleConfigured, googleDisplayName, renderGoogleButton } from "../api/google";
+import { appleConfigured, signInWithApple } from "../api/apple";
 
 type Mode = "choose" | "guest" | "username";
+type Provider = "google" | "apple";
 
 export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
   const [mode, setMode] = useState<Mode>("choose");
   const [guestName, setGuestName] = useState("");
   const [username, setUsername] = useState("");
   const [idToken, setIdToken] = useState<string | null>(null);
+  const [provider, setProvider] = useState<Provider>("google");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const googleSlot = useRef<HTMLDivElement>(null);
@@ -34,6 +39,7 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
       const result = await googleSignIn(credential);
       if (result.needsUsername) {
         setIdToken(credential);
+        setProvider("google");
         setUsername(googleDisplayName(credential));
         setMode("username");
       } else {
@@ -41,6 +47,21 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
       }
     });
   }
+
+  const continueWithApple = () =>
+    run(async () => {
+      const credential = await signInWithApple();
+      if (!credential) return;
+      const result = await appleSignIn(credential.idToken);
+      if (result.needsUsername) {
+        setIdToken(credential.idToken);
+        setProvider("apple");
+        setUsername(credential.name);
+        setMode("username");
+      } else {
+        onSignedIn();
+      }
+    });
 
   useEffect(() => {
     if (mode !== "choose" || !googleConfigured() || !googleSlot.current) return;
@@ -63,7 +84,8 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
   const confirmUsername = () =>
     run(async () => {
       if (!idToken) return;
-      await googleCompleteUsername(idToken, username.trim());
+      if (provider === "apple") await appleCompleteUsername(idToken, username.trim());
+      else await googleCompleteUsername(idToken, username.trim());
       onSignedIn();
     });
 
@@ -79,6 +101,11 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
               <div className="google-slot" ref={googleSlot} />
             ) : (
               <p className="muted">Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).</p>
+            )}
+            {appleConfigured() && (
+              <button className="btn-apple" onClick={() => void continueWithApple()} disabled={busy}>
+                Sign in with Apple
+              </button>
             )}
             <div className="divider">or</div>
             <button className="btn-primary" onClick={() => setMode("guest")} disabled={busy}>

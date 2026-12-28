@@ -11,12 +11,14 @@ public sealed record WithdrawAllResult(BuyInResult Status, IReadOnlyDictionary<G
 
 public interface IAccountRepository
 {
-    Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default);
+    Task<Account?> FindByExternalSubjectAsync(string externalSubject, CancellationToken cancellationToken = default);
 
     Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<Account> CreateAsync(string googleSubject, string username, string? email,
+    Task<Account> CreateAsync(string externalSubject, string username, string? email,
         CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum,
         CancellationToken cancellationToken = default);

@@ -4,19 +4,19 @@ namespace Tripoley.Data;
 
 public sealed class EfAccountRepository(TripoleyDbContext db, TimeProvider time) : IAccountRepository
 {
-    public Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default) =>
-        db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.GoogleSubject == googleSubject, cancellationToken);
+    public Task<Account?> FindByExternalSubjectAsync(string externalSubject, CancellationToken cancellationToken = default) =>
+        db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.ExternalSubject == externalSubject, cancellationToken);
 
     public Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
-    public async Task<Account> CreateAsync(string googleSubject, string username, string? email,
+    public async Task<Account> CreateAsync(string externalSubject, string username, string? email,
         CancellationToken cancellationToken = default)
     {
         var now = time.GetUtcNow();
         var account = new Account
         {
-            GoogleSubject = googleSubject,
+            ExternalSubject = externalSubject,
             Username = username,
             Email = email,
             ChipBalance = Account.StartingChips,
@@ -41,6 +41,12 @@ public sealed class EfAccountRepository(TripoleyDbContext db, TimeProvider time)
         account.UpdatedAt = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        int deleted = await db.Accounts.Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken);
+        return deleted > 0;
     }
 
     public async Task UpdateEmailAsync(Guid id, string? email, CancellationToken cancellationToken = default)

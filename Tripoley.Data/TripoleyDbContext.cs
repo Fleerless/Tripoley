@@ -17,8 +17,8 @@ public sealed class TripoleyDbContext(DbContextOptions<TripoleyDbContext> option
         {
             account.HasKey(a => a.Id);
 
-            account.Property(a => a.GoogleSubject).IsRequired();
-            account.HasIndex(a => a.GoogleSubject).IsUnique();
+            account.Property(a => a.ExternalSubject).IsRequired();
+            account.HasIndex(a => a.ExternalSubject).IsUnique();
 
             account.Property(a => a.Username).HasColumnType("citext").IsRequired();
             account.HasIndex(a => a.Username).IsUnique();
