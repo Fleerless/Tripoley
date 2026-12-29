@@ -65,20 +65,6 @@ export interface GameStateView {
   anteGate: AnteGateView | null;
 }
 
-export interface GoogleAuthResponse {
-  needsUsername: boolean;
-  token: string | null;
-}
-
-export interface GoogleCompleteRequest {
-  idToken: string;
-  username: string;
-}
-
-export interface GoogleRequest {
-  idToken: string;
-}
-
 export interface GuestRequest {
   displayName: string | null;
 }
@@ -105,6 +91,20 @@ export interface MichiganSummaryView {
   winnerSeatIndex: number | null;
   chipsWon: number;
   payments: MichiganPaymentView[];
+}
+
+export interface OAuthAuthResponse {
+  needsUsername: boolean;
+  token: string | null;
+}
+
+export interface OAuthCompleteRequest {
+  idToken: string;
+  username: string;
+}
+
+export interface OAuthRequest {
+  idToken: string;
 }
 
 export interface OpenRoomView {

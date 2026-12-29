@@ -13,6 +13,7 @@ public static class ProfileEndpoints
     {
         app.MapGet("/me/profile", GetProfile).RequireAuthorization();
         app.MapPut("/me/profile", UpdateProfile).RequireAuthorization().RequireRateLimiting(rateLimitPolicy);
+        app.MapDelete("/me/account", DeleteAccount).RequireAuthorization().RequireRateLimiting(rateLimitPolicy);
     }
 
     private static async Task<IResult> GetProfile(ClaimsPrincipal user, IAccountStatsRepository stats,
@@ -50,6 +51,19 @@ public static class ProfileEndpoints
         }
 
         return Results.Ok(new SessionResponse(issuer.Issue(accountId.ToString(), username, isGuest: false)));
+    }
+
+    private static async Task<IResult> DeleteAccount(ClaimsPrincipal user, IAccountRepository accounts,
+        IRoomRegistry registry, CancellationToken cancellationToken)
+    {
+        if (!user.TryGetAccountId(out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+        if (registry.FindByUserId(accountId.ToString()) is not null)
+            return Results.Conflict(new { error = "Leave your room before deleting your account." });
+
+        return await accounts.DeleteAsync(accountId, cancellationToken)
+            ? Results.NoContent()
+            : Results.NotFound();
     }
 
     private static ProfileResponse ToResponse(AccountProfile profile)

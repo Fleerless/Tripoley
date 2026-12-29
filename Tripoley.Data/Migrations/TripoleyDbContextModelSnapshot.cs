@@ -44,7 +44,7 @@ namespace Tripoley.Data.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("text");
 
-                    b.Property<string>("GoogleSubject")
+                    b.Property<string>("ExternalSubject")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -57,7 +57,7 @@ namespace Tripoley.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GoogleSubject")
+                    b.HasIndex("ExternalSubject")
                         .IsUnique();
 
                     b.HasIndex("Username")

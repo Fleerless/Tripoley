@@ -257,6 +257,31 @@ input[type="range"] {
   justify-content: center;
   min-height: 44px;
 }
+.btn-apple {
+  width: 100%;
+  background: #000;
+  color: #fff;
+  border-color: #000;
+  font-weight: 700;
+}
+
+.danger-zone {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 92, 122, 0.3);
+}
+.danger-zone h3 {
+  color: var(--pink);
+}
+.btn-danger {
+  background: transparent;
+  color: var(--pink);
+  border-color: var(--pink);
+}
+.danger-confirm {
+  display: flex;
+  gap: 8px;
+}
 
 .whoami {
   display: flex;

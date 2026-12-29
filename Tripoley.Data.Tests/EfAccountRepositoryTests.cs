@@ -97,13 +97,33 @@ public sealed class EfAccountRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task FindByGoogleSubjectAsync_ReturnsTheMatchingAccount()
+    public async Task FindByExternalSubjectAsync_ReturnsTheMatchingAccount()
     {
         await using var db = fixture.NewContext();
         string subject = $"sub-{Guid.NewGuid()}";
         await Repo(db).CreateAsync(subject, $"u{Guid.NewGuid():N}"[..12], null);
 
-        Assert.NotNull(await Repo(db).FindByGoogleSubjectAsync(subject));
-        Assert.Null(await Repo(db).FindByGoogleSubjectAsync($"missing-{Guid.NewGuid()}"));
+        Assert.NotNull(await Repo(db).FindByExternalSubjectAsync(subject));
+        Assert.Null(await Repo(db).FindByExternalSubjectAsync($"missing-{Guid.NewGuid()}"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesTheAccountAndCascadesStats()
+    {
+        await using var db = fixture.NewContext();
+        var account = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
+
+        Assert.True(await Repo(db).DeleteAsync(account.Id));
+
+        Assert.Null(await Repo(db).GetAsync(account.Id));
+        Assert.Empty(await db.AccountStats.Where(s => s.AccountId == account.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WithAnUnknownAccount_ReturnsFalse()
+    {
+        await using var db = fixture.NewContext();
+
+        Assert.False(await Repo(db).DeleteAsync(Guid.NewGuid()));
     }
 }

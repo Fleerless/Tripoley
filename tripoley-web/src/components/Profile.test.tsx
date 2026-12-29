@@ -1,10 +1,16 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProfileResponse } from "../api/contracts";
 
 const api = vi.hoisted(() => ({ fetchProfile: vi.fn(), updateProfile: vi.fn() }));
 vi.mock("../api/profile", () => api);
+
+const session = vi.hoisted(() => ({ deleteAccount: vi.fn() }));
+vi.mock("../api/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/session")>()),
+  deleteAccount: session.deleteAccount,
+}));
 
 import { Profile } from "./Profile";
 
@@ -33,6 +39,7 @@ describe("Profile", () => {
   beforeEach(() => {
     api.fetchProfile.mockReset().mockResolvedValue(profile);
     api.updateProfile.mockReset().mockResolvedValue(undefined);
+    session.deleteAccount.mockReset().mockResolvedValue(undefined);
   });
 
   it("shows the bank, stats and which achievements are unlocked", async () => {
@@ -112,5 +119,36 @@ describe("Profile", () => {
     renderProfile();
 
     expect(await screen.findByText("Request failed (500).")).toBeInTheDocument();
+  });
+
+  it("deletes the account after confirmation and refreshes the session", async () => {
+    const onSessionChanged = renderProfile();
+
+    await userEvent.click(await screen.findByRole("button", { name: /delete my account/i }));
+    await userEvent.click(screen.getByRole("button", { name: /delete forever/i }));
+
+    expect(session.deleteAccount).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onSessionChanged).toHaveBeenCalled());
+  });
+
+  it("requires confirmation before deleting and can be cancelled", async () => {
+    renderProfile();
+
+    await userEvent.click(await screen.findByRole("button", { name: /delete my account/i }));
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(session.deleteAccount).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /delete my account/i })).toBeInTheDocument();
+  });
+
+  it("surfaces a delete error and keeps the session", async () => {
+    session.deleteAccount.mockRejectedValue(new Error("Leave your room before deleting your account."));
+    const onSessionChanged = renderProfile();
+
+    await userEvent.click(await screen.findByRole("button", { name: /delete my account/i }));
+    await userEvent.click(screen.getByRole("button", { name: /delete forever/i }));
+
+    expect(await screen.findByText(/leave your room/i)).toBeInTheDocument();
+    expect(onSessionChanged).not.toHaveBeenCalled();
   });
 });
