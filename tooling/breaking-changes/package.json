@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Classifies contracts.ts changes as breaking or additive for CI (issue #143).",
   "scripts": {
-    "detect": "node detect.mjs"
+    "detect": "node detect.mjs",
+    "test": "node --test"
   }
 }
