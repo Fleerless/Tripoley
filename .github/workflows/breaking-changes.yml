@@ -28,6 +28,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Test the detector
+        run: node --test
+        working-directory: tooling/breaking-changes
+
       - name: Extract the base-branch contract
         run: |
           git show "${{ github.event.pull_request.base.sha }}:tripoley-web/src/api/contracts.ts" \

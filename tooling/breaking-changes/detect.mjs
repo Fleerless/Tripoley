@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
-function parse(text) {
+export function parse(text) {
   const enums = new Map();
   const interfaces = new Map();
   const maps = new Map();
@@ -55,13 +56,47 @@ function splitType(type) {
   return { core: type.replace(/ \| null$/, ""), nullable };
 }
 
-function diff(before, after) {
+function sameFields(a, b) {
+  if (a.size !== b.size) return false;
+  for (const [field, type] of a) if (b.get(field) !== type) return false;
+  return true;
+}
+
+function sameMembers(a, b) {
+  if (a.length !== b.length) return false;
+  const present = new Set(b);
+  return a.every((member) => present.has(member));
+}
+
+function matchRenames(before, after, sameShape) {
+  const renamedFrom = new Map();
+  const renamedTo = new Set();
+  for (const [oldName, shape] of before) {
+    if (after.has(oldName)) continue;
+    for (const [newName, candidate] of after) {
+      if (before.has(newName) || renamedTo.has(newName)) continue;
+      if (sameShape(shape, candidate)) {
+        renamedFrom.set(oldName, newName);
+        renamedTo.add(newName);
+        break;
+      }
+    }
+  }
+  return { renamedFrom, renamedTo };
+}
+
+export function diff(before, after) {
   const breaking = [];
   const additive = [];
 
+  const enumRenames = matchRenames(before.enums, after.enums, sameMembers);
+  const interfaceRenames = matchRenames(before.interfaces, after.interfaces, sameFields);
+
   for (const [name, members] of before.enums) {
     if (!after.enums.has(name)) {
-      breaking.push(`Enum \`${name}\` was removed.`);
+      if (enumRenames.renamedFrom.has(name))
+        additive.push(`Enum \`${name}\` was renamed to \`${enumRenames.renamedFrom.get(name)}\` (same members).`);
+      else breaking.push(`Enum \`${name}\` was removed.`);
       continue;
     }
     const next = after.enums.get(name);
@@ -70,7 +105,7 @@ function diff(before, after) {
   }
   for (const [name, members] of after.enums) {
     if (!before.enums.has(name)) {
-      additive.push(`Enum \`${name}\` was added.`);
+      if (!enumRenames.renamedTo.has(name)) additive.push(`Enum \`${name}\` was added.`);
       continue;
     }
     const prev = before.enums.get(name);
@@ -80,7 +115,9 @@ function diff(before, after) {
 
   for (const [name, fields] of before.interfaces) {
     if (!after.interfaces.has(name)) {
-      breaking.push(`Interface \`${name}\` was removed.`);
+      if (interfaceRenames.renamedFrom.has(name))
+        additive.push(`Interface \`${name}\` was renamed to \`${interfaceRenames.renamedFrom.get(name)}\` (same shape).`);
+      else breaking.push(`Interface \`${name}\` was removed.`);
       continue;
     }
     const next = after.interfaces.get(name);
@@ -99,7 +136,7 @@ function diff(before, after) {
   }
   for (const [name, fields] of after.interfaces) {
     if (!before.interfaces.has(name)) {
-      additive.push(`Interface \`${name}\` was added.`);
+      if (!interfaceRenames.renamedTo.has(name)) additive.push(`Interface \`${name}\` was added.`);
       continue;
     }
     const prev = before.interfaces.get(name);
@@ -160,20 +197,24 @@ function report(breaking, additive) {
   return lines.join("\n") + "\n";
 }
 
-const [beforePath, afterPath] = process.argv.slice(2);
-if (!afterPath) {
-  console.error("usage: node detect.mjs <base-contracts.ts> <head-contracts.ts>");
-  process.exit(1);
+function main() {
+  const [beforePath, afterPath] = process.argv.slice(2);
+  if (!afterPath) {
+    console.error("usage: node detect.mjs <base-contracts.ts> <head-contracts.ts>");
+    process.exit(1);
+  }
+
+  let beforeText = "";
+  try {
+    beforeText = readFileSync(beforePath, "utf8");
+  } catch {
+    beforeText = "";
+  }
+  const afterText = readFileSync(afterPath, "utf8");
+
+  const { breaking, additive } = diff(parse(beforeText), parse(afterText));
+  process.stdout.write(report(breaking, additive));
+  process.exit(breaking.length ? 2 : 0);
 }
 
-let beforeText = "";
-try {
-  beforeText = readFileSync(beforePath, "utf8");
-} catch {
-  beforeText = "";
-}
-const afterText = readFileSync(afterPath, "utf8");
-
-const { breaking, additive } = diff(parse(beforeText), parse(afterText));
-process.stdout.write(report(breaking, additive));
-process.exit(breaking.length ? 2 : 0);
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
