@@ -2,7 +2,7 @@ using Tripoley.Data;
 
 namespace Tripoley.Api.Contracts;
 
-public sealed record AchievementView(AchievementType Type, bool Unlocked);
+public sealed record AchievementView(AchievementType Type, bool Unlocked, int Reward);
 
 public sealed record ProfileResponse(
     string Username,

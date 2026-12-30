@@ -71,6 +71,39 @@ public sealed class EfAccountStatsRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ApplyAsync_CreditsChipRewardsForNewlyUnlockedAchievements()
+    {
+        await using var db = fixture.NewContext();
+        var account = await NewAccount(db);
+        var repo = new EfAccountStatsRepository(db, new FakeTimeProvider());
+
+        await repo.ApplyAsync(account.Id, new StatsDelta(),
+            [AchievementType.PokerPot25, AchievementType.PokerFullHouse]);
+
+        var expected = Account.StartingChips
+            + AchievementRewards.For(AchievementType.PokerPot25)
+            + AchievementRewards.For(AchievementType.PokerFullHouse);
+        Assert.Equal(expected, (await new EfAccountRepository(db, new FakeTimeProvider()).GetAsync(account.Id))!.ChipBalance);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_CreditsOnlyNewlyUnlockedAchievementsNotRepeats()
+    {
+        await using var db = fixture.NewContext();
+        var account = await NewAccount(db);
+        var repo = new EfAccountStatsRepository(db, new FakeTimeProvider());
+
+        await repo.ApplyAsync(account.Id, new StatsDelta(), [AchievementType.PokerPot25]);
+        await repo.ApplyAsync(account.Id, new StatsDelta(),
+            [AchievementType.PokerPot25, AchievementType.PokerFullHouse]);
+
+        var expected = Account.StartingChips
+            + AchievementRewards.For(AchievementType.PokerPot25)
+            + AchievementRewards.For(AchievementType.PokerFullHouse);
+        Assert.Equal(expected, (await new EfAccountRepository(db, new FakeTimeProvider()).GetAsync(account.Id))!.ChipBalance);
+    }
+
+    [Fact]
     public async Task UpdateProfileAsync_ChangesUsernameAndAvatar()
     {
         await using var db = fixture.NewContext();
