@@ -1,5 +1,6 @@
 import type { AnteGateView, PlayerSeatView } from "../api/contracts";
 import { seatName } from "../lib/seats";
+import { features } from "../native/features";
 
 const COUNTDOWN_FROM = 10;
 
@@ -49,9 +50,11 @@ export function AnteGate({
           {shortBy > 0 && <p className="ante-blurb">You need {shortBy} more chips to ante.</p>}
           <div className="ante-actions">
             {shortBy > 0 ? (
-              <button type="button" className="poker-btn" onClick={onRefill}>
-                Refill chips
-              </button>
+              features().buyChips && (
+                <button type="button" className="poker-btn" onClick={onRefill}>
+                  Refill chips
+                </button>
+              )
             ) : (
               <button type="button" className="poker-btn" onClick={onAnte}>
                 Ante {gate.cost}

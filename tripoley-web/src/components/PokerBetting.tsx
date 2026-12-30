@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PlayerSeatView, PokerActionType, PokerStateView } from "../api/contracts";
 import { seatName } from "../lib/seats";
+import { features } from "../native/features";
 
 interface PokerBettingProps {
   poker: PokerStateView;
@@ -90,7 +91,7 @@ export function PokerBetting({
               </button>
             </span>
           )}
-          {toCall > 0 && !can("Call") && (
+          {toCall > 0 && !can("Call") && features().buyChips && (
             <button type="button" className="poker-btn" onClick={onRefill}>
               Refill
             </button>
