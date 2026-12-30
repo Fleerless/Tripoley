@@ -6,11 +6,11 @@ import { AdProvider } from './ads/AdProvider.tsx'
 import { readAdConfig } from './ads/adConfig.ts'
 import { createFrequencyPolicy, DEFAULT_FREQUENCY_LIMITS } from './ads/adPolicy.ts'
 import { createAdService } from './ads/createAdService.ts'
-import { isNative } from './native/platform.ts'
+import { features } from './native/features.ts'
 import { initNative } from './native/init.ts'
 
 const ads = {
-  service: createAdService(isNative() ? null : readAdConfig(import.meta.env)),
+  service: createAdService(features().ads ? readAdConfig(import.meta.env) : null),
   policy: createFrequencyPolicy(DEFAULT_FREQUENCY_LIMITS, Date.now),
 }
 

@@ -8,7 +8,7 @@ import {
 } from "../api/session";
 import { googleConfigured, googleDisplayName, renderGoogleButton } from "../api/google";
 import { appleConfigured, signInWithApple } from "../api/apple";
-import { isNative } from "../native/platform";
+import { features } from "../native/features";
 
 type Mode = "choose" | "guest" | "username";
 type Provider = "google" | "apple";
@@ -22,7 +22,7 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const googleSlot = useRef<HTMLDivElement>(null);
-  const socialAuth = !isNative();
+  const socialAuth = features().socialAuth;
 
   async function run(action: () => Promise<void>) {
     setBusy(true);

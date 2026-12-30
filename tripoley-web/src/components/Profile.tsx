@@ -3,7 +3,7 @@ import type { ProfileResponse } from "../api/contracts";
 import { deleteAccount } from "../api/session";
 import { ACHIEVEMENT_INFO } from "../lib/achievements";
 import { useProfile } from "../useProfile";
-import { isNative } from "../native/platform";
+import { features } from "../native/features";
 import { Avatar, AvatarDialog } from "./AvatarPicker";
 import { RefillDialog } from "./RefillDialog";
 
@@ -112,7 +112,7 @@ function ProfileBody({
           <span className="field-label">bank</span>
           <strong>{profile.chipBalance} chips</strong>
         </div>
-        {!isNative() && (
+        {features().buyChips && (
           <button className="btn-start" onClick={() => setRefilling(true)}>
             buy chips
           </button>
@@ -169,7 +169,7 @@ function ProfileBody({
         })}
       </ul>
 
-      {refilling && !isNative() && (
+      {refilling && features().buyChips && (
         <RefillDialog
           onClose={() => {
             setRefilling(false);
