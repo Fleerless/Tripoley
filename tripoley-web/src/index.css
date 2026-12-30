@@ -1356,6 +1356,22 @@ input[type="range"] {
   border: 1px solid #d9b36b;
   background: #0b2e24;
   color: #efe6cf;
+  text-align: center;
+}
+.poker-step {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid #d9b36b;
+  background: #103a2e;
+  color: #efe6cf;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.poker-step:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .poker-btn {
   padding: 6px 14px;
