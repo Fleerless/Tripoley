@@ -28,4 +28,8 @@ export const SCREENS = {
     name: "how-to-play",
     alt: "Public how-to-play page explaining the Hearts, Poker, and Michigan Rummy phases",
   },
+  privacyPolicy: {
+    name: "privacy-policy",
+    alt: "Public privacy policy page covering account, analytics, advertising, and error-tracking data",
+  },
 } satisfies Record<string, Screen>;

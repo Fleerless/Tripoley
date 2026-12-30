@@ -43,6 +43,9 @@ export function Landing({
         <a className="link-btn" href="/how-to-play.html">
           how to play
         </a>
+        <a className="link-btn" href="/privacy-policy.html">
+          privacy
+        </a>
       </div>
 
       <div className="panel">

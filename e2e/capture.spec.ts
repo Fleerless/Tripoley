@@ -61,6 +61,12 @@ test("capture the how-to-play page", async ({ page }) => {
   await shoot(page, SCREENS.howToPlay.name);
 });
 
+test("capture the privacy policy page", async ({ page }) => {
+  await page.goto("/privacy-policy.html", { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: /privacy policy/i }).first().waitFor();
+  await shoot(page, SCREENS.privacyPolicy.name);
+});
+
 test("capture the profile page", async ({ page, request }) => {
   const res = await request.post(`${API}/auth/dev-login`);
   expect(res.ok()).toBeTruthy();

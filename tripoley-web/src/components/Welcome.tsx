@@ -167,6 +167,9 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
         <a className="link-btn" href="/how-to-play.html">
           new to Tripoley? how to play
         </a>
+        <a className="link-btn" href="/privacy-policy.html">
+          privacy policy
+        </a>
       </div>
     </div>
   );
