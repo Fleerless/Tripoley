@@ -8,6 +8,7 @@ import {
 } from "../api/session";
 import { googleConfigured, googleDisplayName, renderGoogleButton } from "../api/google";
 import { appleConfigured, signInWithApple } from "../api/apple";
+import { isNative } from "../native/platform";
 
 type Mode = "choose" | "guest" | "username";
 type Provider = "google" | "apple";
@@ -21,6 +22,7 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const googleSlot = useRef<HTMLDivElement>(null);
+  const socialAuth = !isNative();
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -96,18 +98,26 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
 
         {mode === "choose" && (
           <>
-            <p className="muted">Sign in to keep your chips, or play a quick game as a guest.</p>
-            {googleConfigured() ? (
-              <div className="google-slot" ref={googleSlot} />
-            ) : (
-              <p className="muted">Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).</p>
+            <p className="muted">
+              {socialAuth
+                ? "Sign in to keep your chips, or play a quick game as a guest."
+                : "Play a quick game as a guest."}
+            </p>
+            {socialAuth && (
+              <>
+                {googleConfigured() ? (
+                  <div className="google-slot" ref={googleSlot} />
+                ) : (
+                  <p className="muted">Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).</p>
+                )}
+                {appleConfigured() && (
+                  <button className="btn-apple" onClick={() => void continueWithApple()} disabled={busy}>
+                    Sign in with Apple
+                  </button>
+                )}
+                <div className="divider">or</div>
+              </>
             )}
-            {appleConfigured() && (
-              <button className="btn-apple" onClick={() => void continueWithApple()} disabled={busy}>
-                Sign in with Apple
-              </button>
-            )}
-            <div className="divider">or</div>
             <button className="btn-primary" onClick={() => setMode("guest")} disabled={busy}>
               continue as guest
             </button>
