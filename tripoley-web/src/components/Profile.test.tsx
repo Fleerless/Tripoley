@@ -24,8 +24,8 @@ const profile: ProfileResponse = {
   pokerHandsWon: 1,
   michiganRoundsWon: 2,
   achievements: [
-    { type: "PokerPot25", unlocked: true },
-    { type: "PokerPot50", unlocked: false },
+    { type: "PokerPot25", unlocked: true, reward: 100 },
+    { type: "PokerPot50", unlocked: false, reward: 150 },
   ],
   availableAvatars: ["neon-cat", "boombox"],
 };
@@ -49,6 +49,7 @@ describe("Profile", () => {
     expect(screen.getByText("7")).toBeInTheDocument();
     expect(screen.getByText("25%")).toBeInTheDocument();
     expect(screen.getByText(/achievements \(1\/2\)/i)).toBeInTheDocument();
+    expect(screen.getByText("+100 chips")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /buy chips/i })).toBeEnabled();
     expect(screen.getByText(/jeff@example\.com/)).toBeInTheDocument();
   });

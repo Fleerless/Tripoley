@@ -70,7 +70,7 @@ public static class ProfileEndpoints
     {
         var unlocked = profile.Achievements.Select(achievement => achievement.Type).ToHashSet();
         var achievements = Enum.GetValues<AchievementType>()
-            .Select(type => new AchievementView(type, unlocked.Contains(type)))
+            .Select(type => new AchievementView(type, unlocked.Contains(type), AchievementRewards.For(type)))
             .ToList();
 
         return new ProfileResponse(

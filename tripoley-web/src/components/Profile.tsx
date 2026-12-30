@@ -164,6 +164,7 @@ function ProfileBody({
                 )}
               </strong>
               <span className="muted">{info.description}</span>
+              <span className="achievement-reward">+{achievement.reward} chips</span>
             </li>
           );
         })}

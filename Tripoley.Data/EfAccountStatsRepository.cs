@@ -38,14 +38,24 @@ public sealed class EfAccountStatsRepository(TripoleyDbContext db, TimeProvider 
                     .SetProperty(s => s.PokerHandsWon, s => s.PokerHandsWon + delta.PokerHandsWon)
                     .SetProperty(s => s.MichiganRoundsWon, s => s.MichiganRoundsWon + delta.MichiganRoundsWon), token);
 
+            var reward = 0;
             foreach (var type in unlocked)
             {
-                await db.Database.ExecuteSqlInterpolatedAsync(
+                var inserted = await db.Database.ExecuteSqlInterpolatedAsync(
                     $"""
                     INSERT INTO "AccountAchievements" ("AccountId", "Type", "UnlockedAt")
                     VALUES ({accountId}, {type.ToString()}, {now})
                     ON CONFLICT DO NOTHING
                     """, token);
+                if (inserted > 0) reward += AchievementRewards.For(type);
+            }
+
+            if (reward > 0)
+            {
+                await db.Accounts
+                    .Where(a => a.Id == accountId)
+                    .ExecuteUpdateAsync(set => set
+                        .SetProperty(a => a.ChipBalance, a => a.ChipBalance + reward), token);
             }
 
             await transaction.CommitAsync(token);

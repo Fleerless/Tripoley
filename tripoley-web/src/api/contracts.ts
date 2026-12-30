@@ -26,6 +26,7 @@ export type Suit = "Clubs" | "Diamonds" | "Hearts" | "Spades";
 export interface AchievementView {
   type: AchievementType;
   unlocked: boolean;
+  reward: number;
 }
 
 export interface AnteGateView {

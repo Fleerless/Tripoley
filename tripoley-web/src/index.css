@@ -1666,3 +1666,9 @@ input[type="range"] {
   margin-left: 4px;
   color: var(--amber);
 }
+.achievement-reward {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--brass-lt);
+}
