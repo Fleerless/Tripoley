@@ -5,6 +5,8 @@ import { useStackedTable } from "../useStackedTable";
 import { usePokerSelection } from "../usePokerSelection";
 import { refillReason, useRefillPrompt } from "../useRefillPrompt";
 import { useMuted, useShuffleSound, useTurnSound } from "../sound";
+import { features } from "../native/features";
+import { useTurnNative } from "../native/turnAlert";
 import { AntePanel } from "./AntePanel";
 import { CenterPile } from "./CenterPile";
 import { DealAnimation } from "./DealAnimation";
@@ -35,9 +37,10 @@ export function Table({ game }: { game: Game }) {
       gs?.poker?.phase === "Betting" &&
       gs.poker.currentActorSeatIndex === mySeatIndex);
   useTurnSound(isMyTurn, muted);
+  useTurnNative(isMyTurn);
 
   const refill = useRefillPrompt(refillReason(gs ?? null, mySeatIndex, game.hand?.legalPokerActions ?? []));
-  const refillDialog = refill.open ? <RefillDialog onClose={refill.close} /> : null;
+  const refillDialog = refill.open && features().buyChips ? <RefillDialog onClose={refill.close} /> : null;
 
   const inPokerSelection =
     gs?.phase === "PokerInProgress" && gs.poker?.phase === "SelectingCards" && game.hand != null;

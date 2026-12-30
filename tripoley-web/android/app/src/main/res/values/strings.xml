@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tripoley</string>
+    <string name="title_activity_main">Tripoley</string>
+    <string name="package_name">com.jeffreyfleer.tripoley</string>
+    <string name="custom_url_scheme">com.jeffreyfleer.tripoley</string>
+</resources>
