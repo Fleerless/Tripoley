@@ -116,6 +116,54 @@ describe("PokerBetting", () => {
     expect(onRefill).toHaveBeenCalledOnce();
   });
 
+  it("raises the amount with the stepper buttons", async () => {
+    const onAction = vi.fn();
+    render(
+      <PokerBetting
+        poker={poker()}
+        tableSeats={tableSeats}
+        mySeatIndex={1}
+        myChips={100}
+        legalActions={["Check", "Bet", "Fold"]}
+        onAction={onAction}
+        onRefill={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "decrease amount" })).toBeDisabled();
+    const increase = screen.getByRole("button", { name: "increase amount" });
+    await userEvent.click(increase);
+    await userEvent.click(increase);
+    await userEvent.click(screen.getByRole("button", { name: /^Bet/ }));
+    expect(onAction).toHaveBeenCalledWith("Bet", 3);
+  });
+
+  it("bets a typed amount and clamps it to the limit", async () => {
+    const onAction = vi.fn();
+    render(
+      <PokerBetting
+        poker={poker()}
+        tableSeats={tableSeats}
+        mySeatIndex={1}
+        myChips={100}
+        legalActions={["Check", "Bet", "Fold"]}
+        onAction={onAction}
+        onRefill={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByRole("spinbutton", { name: "amount" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+    await userEvent.click(screen.getByRole("button", { name: /^Bet/ }));
+    expect(onAction).toHaveBeenCalledWith("Bet", 7);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "50");
+    await userEvent.click(screen.getByRole("button", { name: /^Bet/ }));
+    expect(onAction).toHaveBeenCalledWith("Bet", 10);
+  });
+
   it("hides the refill button when the viewer can call", () => {
     render(
       <PokerBetting

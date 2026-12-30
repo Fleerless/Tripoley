@@ -33,8 +33,10 @@ export function PokerBetting({
       ? Math.min(poker.betLimit, myChips - toCall)
       : 0;
 
-  const [amount, setAmount] = useState(1);
-  const clamped = Math.max(1, Math.min(amount, amountMax || 1));
+  const [draft, setDraft] = useState("1");
+  const parsed = Number.parseInt(draft, 10);
+  const amount = Math.max(1, Math.min(Number.isNaN(parsed) ? 1 : parsed, amountMax || 1));
+  const setAmount = (next: number) => setDraft(String(Math.max(1, Math.min(next, amountMax || 1))));
 
   return (
     <div className="poker-panel poker-betting">
@@ -74,20 +76,40 @@ export function PokerBetting({
           )}
           {(canBet || canRaise) && amountMax >= 1 && (
             <span className="poker-raise">
+              <button
+                type="button"
+                className="poker-step"
+                onClick={() => setAmount(amount - 1)}
+                disabled={amount <= 1}
+                aria-label="decrease amount"
+              >
+                −
+              </button>
               <input
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={amountMax}
-                value={clamped}
+                value={draft}
                 aria-label="amount"
-                onChange={(e) => setAmount(Number(e.target.value))}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={() => setDraft(String(amount))}
               />
               <button
                 type="button"
-                className="poker-btn"
-                onClick={() => onAction(canBet ? "Bet" : "Raise", clamped)}
+                className="poker-step"
+                onClick={() => setAmount(amount + 1)}
+                disabled={amount >= amountMax}
+                aria-label="increase amount"
               >
-                {canBet ? "Bet" : "Raise"} {clamped}
+                +
+              </button>
+              <button
+                type="button"
+                className="poker-btn"
+                onClick={() => onAction(canBet ? "Bet" : "Raise", amount)}
+              >
+                {canBet ? "Bet" : "Raise"} {amount}
               </button>
             </span>
           )}
