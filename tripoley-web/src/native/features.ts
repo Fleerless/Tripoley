@@ -34,7 +34,7 @@ export interface FeatureFlags {
 export function features(): FeatureFlags {
   const native = activePlatform() === "native";
   return {
-    socialAuth: !native,
+    socialAuth: true,
     buyChips: !native,
     ads: !native,
   };

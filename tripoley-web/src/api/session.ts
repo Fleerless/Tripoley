@@ -1,3 +1,6 @@
+import { signOutNative } from "../native/nativeAuth";
+import { isNative } from "../native/platform";
+
 export const HUB_URL =
   (import.meta.env.VITE_HUB_URL as string | undefined) ??
   "http://localhost:5106/hubs/gamehub";
@@ -32,6 +35,7 @@ export function saveToken(token: string): void {
 
 export function signOut(): void {
   localStorage.removeItem(TOKEN_KEY);
+  if (isNative()) void signOutNative();
 }
 
 export function identityFromToken(): Identity | null {

@@ -21,7 +21,7 @@ public sealed class GoogleTokenValidator(IOptions<GoogleOptions> options, ILogge
         {
             var settings = new GoogleJsonWebSignature.ValidationSettings
             {
-                Audience = [options.Value.ClientId],
+                Audience = options.Value.ClientIds,
             };
             var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
             return new GoogleIdentity(payload.Subject, payload.Email, payload.Name);

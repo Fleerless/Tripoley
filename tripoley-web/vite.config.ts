@@ -30,6 +30,7 @@ export default defineConfig({
         "src/useGame.ts",
         "src/useHeartsReveal.ts",
         "src/api/gameConnection.ts",
+        "src/native/nativeAuthConfig.ts",
       ],
       thresholds: {
         lines: 85,

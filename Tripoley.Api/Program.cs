@@ -71,7 +71,10 @@ var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Sign
 builder.Services.AddSingleton(sp =>
     new SessionTokenIssuer(signingKey, sp.GetRequiredService<IOptions<JwtOptions>>(), sp.GetRequiredService<TimeProvider>()));
 
-builder.Services.AddOptions<GoogleOptions>().Bind(builder.Configuration.GetSection(GoogleOptions.SectionName));
+builder.Services.AddOptions<GoogleOptions>()
+    .Bind(builder.Configuration.GetSection(GoogleOptions.SectionName))
+    .Validate(options => options.ClientIds.Length > 0, "Google:ClientIds must contain at least one client id.")
+    .ValidateOnStart();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 
 builder.Services.AddOptions<AppleOptions>().Bind(builder.Configuration.GetSection(AppleOptions.SectionName));

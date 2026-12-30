@@ -14,6 +14,6 @@ describe("platform features", () => {
   it("honors a stored native override and turns off the web-only features", () => {
     localStorage.setItem("tripoley.platform", "native");
     expect(activePlatform()).toBe("native");
-    expect(features()).toEqual({ socialAuth: false, buyChips: false, ads: false });
+    expect(features()).toEqual({ socialAuth: true, buyChips: false, ads: false });
   });
 });

@@ -262,6 +262,13 @@ input[type="range"] {
   border-color: #000;
   font-weight: 700;
 }
+.btn-google {
+  width: 100%;
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #fff;
+  font-weight: 700;
+}
 
 .danger-zone {
   margin-top: 24px;
