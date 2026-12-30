@@ -5,11 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   createCheckout: vi.fn(),
   identityFromToken: vi.fn(),
+  activePlatform: vi.fn(() => "web" as "web" | "native"),
+  purchaseChips: vi.fn(),
   onComplete: undefined as (() => void) | undefined,
 }));
 
 vi.mock("../api/billing", () => ({ createCheckout: mocks.createCheckout }));
 vi.mock("../api/session", () => ({ identityFromToken: mocks.identityFromToken }));
+vi.mock("../native/features", () => ({ activePlatform: mocks.activePlatform }));
+vi.mock("../native/nativeIap", () => ({ purchaseChips: mocks.purchaseChips }));
 vi.mock("@stripe/stripe-js", () => ({ loadStripe: vi.fn(() => Promise.resolve({})) }));
 vi.mock("@stripe/react-stripe-js", () => ({
   EmbeddedCheckoutProvider: ({
@@ -33,6 +37,8 @@ describe("RefillDialog", () => {
   beforeEach(() => {
     mocks.createCheckout.mockReset().mockResolvedValue({ clientSecret: "cs_test_1" });
     mocks.identityFromToken.mockReset().mockReturnValue({ displayName: "jeff", isGuest: false });
+    mocks.activePlatform.mockReset().mockReturnValue("web");
+    mocks.purchaseChips.mockReset();
   });
 
   it("offers both packs, then shows the embedded checkout for the chosen one", async () => {
@@ -75,8 +81,43 @@ describe("RefillDialog", () => {
     mocks.identityFromToken.mockReturnValue({ displayName: "guest", isGuest: true });
     render(<RefillDialog onClose={vi.fn()} />);
 
-    expect(screen.getByText(/Sign in with Google to buy chips/)).toBeInTheDocument();
+    expect(screen.getByText(/Sign in to buy chips/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /chips/ })).not.toBeInTheDocument();
+  });
+
+  it("buys through the native store and confirms when the server credits the chips", async () => {
+    mocks.activePlatform.mockReturnValue("native");
+    mocks.purchaseChips.mockResolvedValue({ status: "credited", chips: 1000 });
+    render(<RefillDialog onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /1,000 chips/ }));
+
+    expect(mocks.purchaseChips).toHaveBeenCalledWith("chips_1000");
+    expect(mocks.createCheckout).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
+  });
+
+  it("shows a native store error and keeps the pack list", async () => {
+    mocks.activePlatform.mockReturnValue("native");
+    mocks.purchaseChips.mockResolvedValue({ status: "error", message: "The App Store is unavailable." });
+    render(<RefillDialog onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /100 chips/ }));
+
+    expect(await screen.findByText("The App Store is unavailable.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /1,000 chips/ })).toBeEnabled();
+  });
+
+  it("returns to the pack list without error when a native purchase is cancelled", async () => {
+    mocks.activePlatform.mockReturnValue("native");
+    mocks.purchaseChips.mockResolvedValue({ status: "cancelled" });
+    render(<RefillDialog onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /100 chips/ }));
+
+    expect(mocks.purchaseChips).toHaveBeenCalledWith("chips_100");
+    expect(screen.queryByText(/Payment received/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /100 chips/ })).toBeEnabled();
   });
 
   it("closes on Escape", async () => {

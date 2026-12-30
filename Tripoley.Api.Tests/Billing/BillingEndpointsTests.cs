@@ -48,7 +48,26 @@ public sealed class BillingEndpointsTests : IDisposable
         }
     }
 
-    private sealed class Factory(FakeGateway gateway, FakePurchases purchases, string secretKey) : WebApplicationFactory<Program>
+    private sealed class FakeAppleValidator : IAppleReceiptValidator
+    {
+        public bool IsConfigured { get; init; } = true;
+        public ValidatedPurchase? Result { get; init; }
+
+        public ValidatedPurchase? Validate(string signedTransaction) => Result;
+    }
+
+    private sealed class FakeGoogleValidator : IGoogleReceiptValidator
+    {
+        public bool IsConfigured { get; init; } = true;
+        public ValidatedPurchase? Result { get; init; }
+
+        public Task<ValidatedPurchase?> ValidateAsync(string productId, string purchaseToken, CancellationToken cancellationToken) =>
+            Task.FromResult(Result);
+    }
+
+    private sealed class Factory(
+        FakeGateway gateway, FakePurchases purchases, string secretKey,
+        IAppleReceiptValidator? apple, IGoogleReceiptValidator? google) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -62,6 +81,16 @@ public sealed class BillingEndpointsTests : IDisposable
                 services.AddSingleton<IStripeCheckoutGateway>(gateway);
                 services.RemoveAll<IChipPurchaseRepository>();
                 services.AddScoped<IChipPurchaseRepository>(_ => purchases);
+                if (apple is not null)
+                {
+                    services.RemoveAll<IAppleReceiptValidator>();
+                    services.AddSingleton(apple);
+                }
+                if (google is not null)
+                {
+                    services.RemoveAll<IGoogleReceiptValidator>();
+                    services.AddSingleton(google);
+                }
             });
         }
     }
@@ -72,9 +101,10 @@ public sealed class BillingEndpointsTests : IDisposable
     private Factory? _factory;
     private HttpClient? _client;
 
-    private HttpClient Client(string secretKey = "sk_test_123")
+    private HttpClient Client(string secretKey = "sk_test_123",
+        IAppleReceiptValidator? apple = null, IGoogleReceiptValidator? google = null)
     {
-        _factory = new Factory(_gateway, _purchases, secretKey);
+        _factory = new Factory(_gateway, _purchases, secretKey, apple, google);
         _client = _factory.CreateClient();
         return _client;
     }
@@ -85,9 +115,10 @@ public sealed class BillingEndpointsTests : IDisposable
         _factory?.Dispose();
     }
 
-    private HttpClient SignedInClient(string secretKey = "sk_test_123")
+    private HttpClient SignedInClient(string secretKey = "sk_test_123",
+        IAppleReceiptValidator? apple = null, IGoogleReceiptValidator? google = null)
     {
-        var client = Client(secretKey);
+        var client = Client(secretKey, apple, google);
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", TestTokens.MintAccount(_accountId, "grace"));
         return client;
@@ -208,6 +239,90 @@ public sealed class BillingEndpointsTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             PostWebhook(client, PaidSessionEvent("cs_1", _accountId, "chips_100")));
+    }
+
+    [Fact]
+    public async Task AppleIap_ForAGuest_IsForbidden()
+    {
+        var client = Client(apple: new FakeAppleValidator { Result = new ValidatedPurchase("txn_1", "chips_100") });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.MintGuest("Greg"));
+
+        var response = await client.PostAsJsonAsync("/billing/iap/apple", new AppleIapRequest("signed"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(_purchases.Recorded);
+    }
+
+    [Fact]
+    public async Task AppleIap_WhenNotConfigured_IsServiceUnavailable()
+    {
+        var response = await SignedInClient().PostAsJsonAsync("/billing/iap/apple", new AppleIapRequest("signed"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AppleIap_WithAnInvalidReceipt_IsABadRequest()
+    {
+        var client = SignedInClient(apple: new FakeAppleValidator { Result = null });
+
+        var response = await client.PostAsJsonAsync("/billing/iap/apple", new AppleIapRequest("forged"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_purchases.Recorded);
+    }
+
+    [Fact]
+    public async Task AppleIap_ForAnUnknownProduct_IsABadRequest()
+    {
+        var client = SignedInClient(apple: new FakeAppleValidator { Result = new ValidatedPurchase("txn_1", "chips_999999") });
+
+        var response = await client.PostAsJsonAsync("/billing/iap/apple", new AppleIapRequest("signed"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_purchases.Recorded);
+    }
+
+    [Fact]
+    public async Task AppleIap_ForAGenuinePurchase_CreditsOnceEvenWhenDeliveredTwice()
+    {
+        var client = SignedInClient(apple: new FakeAppleValidator { Result = new ValidatedPurchase("txn_1", "chips_1000") });
+
+        var first = await client.PostAsJsonAsync("/billing/iap/apple", new AppleIapRequest("signed"));
+        var second = await client.PostAsJsonAsync("/billing/iap/apple", new AppleIapRequest("signed"));
+
+        first.EnsureSuccessStatusCode();
+        Assert.Equal(1000, (await first.Content.ReadFromJsonAsync<IapPurchaseResponse>())!.Chips);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        var (purchase, creditWallet) = Assert.Single(_purchases.Recorded);
+        Assert.Equal("apple_iap", purchase.Provider);
+        Assert.Equal("txn_1", purchase.ProviderTransactionId);
+        Assert.Equal(1000, purchase.Chips);
+        Assert.True(creditWallet);
+    }
+
+    [Fact]
+    public async Task GoogleIap_WhenNotConfigured_IsServiceUnavailable()
+    {
+        var response = await SignedInClient().PostAsJsonAsync("/billing/iap/google",
+            new GoogleIapRequest("chips_100", "token"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GoogleIap_ForAGenuinePurchase_CreditsTheWallet()
+    {
+        var client = SignedInClient(google: new FakeGoogleValidator { Result = new ValidatedPurchase("order_1", "chips_100") });
+
+        var response = await client.PostAsJsonAsync("/billing/iap/google", new GoogleIapRequest("chips_100", "token"));
+
+        response.EnsureSuccessStatusCode();
+        var (purchase, _) = Assert.Single(_purchases.Recorded);
+        Assert.Equal("play_billing", purchase.Provider);
+        Assert.Equal("order_1", purchase.ProviderTransactionId);
+        Assert.Equal(100, purchase.Chips);
     }
 
     private static string PaidSessionEvent(string sessionId, Guid accountId, string sku,

@@ -84,6 +84,10 @@ builder.Services.AddOptions<StripeOptions>().Bind(builder.Configuration.GetSecti
 builder.Services.AddSingleton<IStripeCheckoutGateway, StripeCheckoutGateway>();
 builder.Services.AddScoped<ChipPurchaseFulfiller>();
 
+builder.Services.AddOptions<IapOptions>().Bind(builder.Configuration.GetSection(IapOptions.SectionName));
+builder.Services.AddSingleton<IAppleReceiptValidator, AppleReceiptValidator>();
+builder.Services.AddSingleton<IGoogleReceiptValidator, GoogleReceiptValidator>();
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

@@ -48,6 +48,19 @@ export interface CheckoutResponse {
   clientSecret: string;
 }
 
+export interface AppleIapRequest {
+  signedTransaction: string;
+}
+
+export interface GoogleIapRequest {
+  productId: string;
+  purchaseToken: string;
+}
+
+export interface IapPurchaseResponse {
+  chips: number;
+}
+
 export interface GameStateView {
   phase: GamePhase;
   roundPhase: RoundPhase | null;

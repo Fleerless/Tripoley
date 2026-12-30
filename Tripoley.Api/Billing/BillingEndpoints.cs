@@ -10,11 +10,48 @@ namespace Tripoley.Api.Billing;
 public static class BillingEndpoints
 {
     private const string StripeProvider = "stripe";
+    private const string AppleProvider = "apple_iap";
+    private const string GoogleProvider = "play_billing";
 
     public static void MapBillingEndpoints(this IEndpointRouteBuilder app, string rateLimitPolicy)
     {
         app.MapPost("/billing/checkout", CreateCheckout).RequireAuthorization().RequireRateLimiting(rateLimitPolicy);
         app.MapPost("/billing/webhook", HandleWebhook).AllowAnonymous();
+        app.MapPost("/billing/iap/apple", ValidateApplePurchase).RequireAuthorization().RequireRateLimiting(rateLimitPolicy);
+        app.MapPost("/billing/iap/google", ValidateGooglePurchase).RequireAuthorization().RequireRateLimiting(rateLimitPolicy);
+    }
+
+    private static async Task<IResult> ValidateApplePurchase(AppleIapRequest request, ClaimsPrincipal user,
+        IAppleReceiptValidator validator, ChipPurchaseFulfiller fulfiller, CancellationToken cancellationToken)
+    {
+        if (!user.TryGetAccountId(out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (!validator.IsConfigured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        ValidatedPurchase? validated = validator.Validate(request.SignedTransaction);
+        return await FulfillValidatedAsync(validated, AppleProvider, accountId, fulfiller, cancellationToken);
+    }
+
+    private static async Task<IResult> ValidateGooglePurchase(GoogleIapRequest request, ClaimsPrincipal user,
+        IGoogleReceiptValidator validator, ChipPurchaseFulfiller fulfiller, CancellationToken cancellationToken)
+    {
+        if (!user.TryGetAccountId(out Guid accountId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (!validator.IsConfigured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        ValidatedPurchase? validated = await validator.ValidateAsync(request.ProductId, request.PurchaseToken, cancellationToken);
+        return await FulfillValidatedAsync(validated, GoogleProvider, accountId, fulfiller, cancellationToken);
+    }
+
+    private static async Task<IResult> FulfillValidatedAsync(ValidatedPurchase? validated, string provider,
+        Guid accountId, ChipPurchaseFulfiller fulfiller, CancellationToken cancellationToken)
+    {
+        if (validated is null) return Results.BadRequest(new { error = "Could not validate the purchase." });
+        if (ChipPacks.Find(validated.ProductId) is not { } pack)
+            return Results.BadRequest(new { error = "Unknown chip pack." });
+
+        await fulfiller.FulfillAsync(new PaidPurchase(
+            accountId, pack, provider, validated.TransactionId, pack.PriceCents, pack.Currency), cancellationToken);
+
+        return Results.Ok(new IapPurchaseResponse(pack.Chips));
     }
 
     private static async Task<IResult> CreateCheckout(CheckoutRequest request, ClaimsPrincipal user,

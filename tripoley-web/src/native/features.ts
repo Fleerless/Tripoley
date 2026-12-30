@@ -1,3 +1,4 @@
+import { iapEnabled } from "./iapConfig";
 import { isNative } from "./platform";
 
 export type Platform = "web" | "native";
@@ -35,7 +36,7 @@ export function features(): FeatureFlags {
   const native = activePlatform() === "native";
   return {
     socialAuth: true,
-    buyChips: !native,
+    buyChips: native ? iapEnabled() : true,
     ads: !native,
   };
 }
