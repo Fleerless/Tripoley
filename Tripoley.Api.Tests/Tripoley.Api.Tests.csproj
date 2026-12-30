@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <Include>[Tripoley.Api]*</Include>
-    <Exclude>[Tripoley.Api]Tripoley.Api.Contracts.*,[Tripoley.Api]Program,[Tripoley.Api]Tripoley.Api.Rooms.IdleRoomSweeper,[Tripoley.Api]Tripoley.Api.Rooms.PokerConfirmSweeper,[Tripoley.Api]Tripoley.Api.Rooms.AnteSweeper,[Tripoley.Api]Tripoley.Api.Billing.StripeCheckoutGateway</Exclude>
+    <Exclude>[Tripoley.Api]Tripoley.Api.Contracts.*,[Tripoley.Api]Program,[Tripoley.Api]Tripoley.Api.Rooms.IdleRoomSweeper,[Tripoley.Api]Tripoley.Api.Rooms.PokerConfirmSweeper,[Tripoley.Api]Tripoley.Api.Rooms.AnteSweeper,[Tripoley.Api]Tripoley.Api.Billing.StripeCheckoutGateway,[Tripoley.Api]Tripoley.Api.Billing.GoogleReceiptValidator</Exclude>
   </PropertyGroup>
 
   <ItemGroup>

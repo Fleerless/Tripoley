@@ -24,7 +24,7 @@ public sealed class ChipPurchaseFulfiller(
         if (await purchases.ExistsAsync(paid.Provider, paid.TransactionId, cancellationToken))
         {
             logger.LogInformation(
-                "Stripe purchase {Provider}:{TransactionId} already fulfilled; skipping duplicate delivery.",
+                "Purchase {Provider}:{TransactionId} already fulfilled; skipping duplicate delivery.",
                 paid.Provider, paid.TransactionId);
             return;
         }
@@ -47,13 +47,13 @@ public sealed class ChipPurchaseFulfiller(
         if (!recorded)
         {
             logger.LogWarning(
-                "Stripe purchase {Provider}:{TransactionId} for account {AccountId} lost a concurrent insert race; no chips credited by this delivery.",
+                "Purchase {Provider}:{TransactionId} for account {AccountId} lost a concurrent insert race; no chips credited by this delivery.",
                 paid.Provider, paid.TransactionId, paid.AccountId);
             return;
         }
 
         logger.LogInformation(
-            "Fulfilled Stripe purchase {Provider}:{TransactionId} for account {AccountId}: {Chips} chips ({Sku}) credited to {Destination}.",
+            "Fulfilled purchase {Provider}:{TransactionId} for account {AccountId}: {Chips} chips ({Sku}) credited to {Destination}.",
             paid.Provider, paid.TransactionId, paid.AccountId, paid.Pack.Chips, paid.Pack.Sku, seated ? "seat" : "wallet");
 
         if (seated) await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room!);

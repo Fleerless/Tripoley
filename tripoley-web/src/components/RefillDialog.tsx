@@ -3,6 +3,7 @@ import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { createCheckout } from "../api/billing";
 import { identityFromToken } from "../api/session";
+import { activePlatform } from "../native/features";
 
 interface Pack {
   sku: string;
@@ -28,6 +29,7 @@ type Step = "pick" | "pay" | "paid";
 
 export function RefillDialog({ onClose }: { onClose: () => void }) {
   const isGuest = identityFromToken()?.isGuest ?? true;
+  const native = activePlatform() === "native";
   const [step, setStep] = useState<Step>("pick");
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [pendingSku, setPendingSku] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function RefillDialog({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const choose = async (pack: Pack) => {
+  const chooseWeb = async (pack: Pack) => {
     setPendingSku(pack.sku);
     setError(null);
     try {
@@ -54,6 +56,23 @@ export function RefillDialog({ onClose }: { onClose: () => void }) {
       setPendingSku(null);
     }
   };
+
+  const chooseNative = async (pack: Pack) => {
+    setPendingSku(pack.sku);
+    setError(null);
+    try {
+      const { purchaseChips } = await import("../native/nativeIap");
+      const outcome = await purchaseChips(pack.sku);
+      if (outcome.status === "credited") setStep("paid");
+      else if (outcome.status === "error") setError(outcome.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPendingSku(null);
+    }
+  };
+
+  const canPick = native ? !isGuest : !isGuest && !!publishableKey;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -72,12 +91,14 @@ export function RefillDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {isGuest && (
-          <p className="muted">Sign in with Google to buy chips. Guests can't hold a chip bank.</p>
+          <p className="muted">Sign in to buy chips. Guests can't hold a chip bank.</p>
         )}
 
-        {!isGuest && !publishableKey && <p className="field-error">Payments are not available right now.</p>}
+        {!isGuest && !native && !publishableKey && (
+          <p className="field-error">Payments are not available right now.</p>
+        )}
 
-        {!isGuest && publishableKey && step === "pick" && (
+        {canPick && step === "pick" && (
           <>
             <div className="refill-packs">
               {PACKS.map((pack) => (
@@ -86,7 +107,7 @@ export function RefillDialog({ onClose }: { onClose: () => void }) {
                   type="button"
                   className="refill-pack"
                   disabled={pendingSku !== null}
-                  onClick={() => void choose(pack)}
+                  onClick={() => void (native ? chooseNative(pack) : chooseWeb(pack))}
                 >
                   {pack.badge && <span className="refill-badge">{pack.badge}</span>}
                   <strong>{pack.chips.toLocaleString("en-US")} chips</strong>
@@ -98,7 +119,7 @@ export function RefillDialog({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        {!isGuest && publishableKey && step === "pay" && clientSecret && (
+        {!native && canPick && step === "pay" && clientSecret && (
           <EmbeddedCheckoutProvider
             stripe={getStripe()}
             options={{ clientSecret, onComplete: () => setStep("paid") }}
