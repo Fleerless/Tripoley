@@ -64,6 +64,15 @@ describe("Welcome", () => {
     );
   });
 
+  it("links to the public privacy policy page without requiring sign-in", () => {
+    render(<Welcome onSignedIn={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: /privacy policy/i })).toHaveAttribute(
+      "href",
+      "/privacy-policy.html",
+    );
+  });
+
   it("signs in as a guest with the entered name", async () => {
     const onSignedIn = vi.fn();
     render(<Welcome onSignedIn={onSignedIn} />);

@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("index.html", import.meta.url)),
         howToPlay: fileURLToPath(new URL("how-to-play.html", import.meta.url)),
+        privacyPolicy: fileURLToPath(new URL("privacy-policy.html", import.meta.url)),
       },
     },
   },

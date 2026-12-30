@@ -117,6 +117,15 @@ describe("Landing", () => {
     );
   });
 
+  it("links to the privacy policy page", () => {
+    renderLanding(makeGame());
+
+    expect(screen.getByRole("link", { name: /^privacy$/i })).toHaveAttribute(
+      "href",
+      "/privacy-policy.html",
+    );
+  });
+
   it("shows a placeholder when no rooms are open and surfaces connection errors", () => {
     renderLanding(makeGame({ connected: false, error: "no server" }));
 
