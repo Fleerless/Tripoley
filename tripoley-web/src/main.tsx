@@ -9,13 +9,33 @@ import './index.css'
 import App from './App.tsx'
 import { AdProvider } from './ads/AdProvider.tsx'
 import { readAdConfig } from './ads/adConfig.ts'
+import { readAdMobConfig } from './ads/admobConfig.ts'
+import type { AdService } from './ads/adService.ts'
 import { createFrequencyPolicy, DEFAULT_FREQUENCY_LIMITS } from './ads/adPolicy.ts'
+import { capacitorAdMobGateway } from './ads/capacitorAdMobGateway.ts'
 import { createAdService } from './ads/createAdService.ts'
-import { features } from './native/features.ts'
+import { createNativeAdService } from './ads/nativeAdService.ts'
+import { initNativeAds } from './ads/nativeAdInit.ts'
+import { unavailableAdService } from './ads/unavailableAdService.ts'
+import { activePlatform, features } from './native/features.ts'
+import { nativeOs } from './native/platform.ts'
 import { initNative } from './native/init.ts'
 
+const DISPLAY_TIMEOUT_MS = 8_000
+
+function buildAdService(): AdService {
+  if (activePlatform() === 'native') {
+    const config = readAdMobConfig(import.meta.env, nativeOs())
+    if (config === null) return unavailableAdService
+    const gateway = capacitorAdMobGateway()
+    const ready = initNativeAds(gateway)
+    return createNativeAdService(config, gateway, { ready, displayTimeoutMs: DISPLAY_TIMEOUT_MS })
+  }
+  return createAdService(features().ads ? readAdConfig(import.meta.env) : null)
+}
+
 const ads = {
-  service: createAdService(features().ads ? readAdConfig(import.meta.env) : null),
+  service: buildAdService(),
   policy: createFrequencyPolicy(DEFAULT_FREQUENCY_LIMITS, Date.now),
 }
 
