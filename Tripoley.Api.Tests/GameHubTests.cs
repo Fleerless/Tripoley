@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Tripoley.Api.Analytics;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
 using Tripoley.Api.Rooms;
@@ -23,7 +24,8 @@ public class GameHubTests
         string identity,
         IAccountRepository accounts,
         out IHubCallerClients clients,
-        out IGroupManager groups)
+        out IGroupManager groups,
+        IGameAnalytics? analytics = null)
     {
         var caller = Substitute.For<ISingleClientProxy>();
         var clientProxies = new Dictionary<string, ISingleClientProxy>();
@@ -45,7 +47,7 @@ public class GameHubTests
         context.ConnectionId.Returns(identity);
         context.UserIdentifier.Returns(identity);
 
-        return new GameHub(registry, accounts, TestServices.Settlement(), NullLogger<GameHub>.Instance)
+        return new GameHub(registry, accounts, TestServices.Settlement(), analytics ?? new NullGameAnalytics(), NullLogger<GameHub>.Instance)
         { Clients = clients, Groups = groups, Context = context };
     }
 
@@ -592,6 +594,140 @@ public class GameHubTests
         Assert.Equal(GamePhase.GameComplete, state.Phase);
         RoomView lobby = LastMessage<RoomView>(clients.Group(room.Code), ClientEvents.LobbyUpdated);
         Assert.Equal(RoomState.Completed, lobby.State);
+    }
+
+    private static bool HasProperty(IReadOnlyDictionary<string, object>? properties, string key, object expected) =>
+        properties is not null && properties.TryGetValue(key, out object? actual) && Equals(actual, expected);
+
+    [Fact]
+    public async Task CreateRoom_TracksRoomCreatedWithTheClampedStakesAndGuestFlag()
+    {
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(NewRegistry(), "c1", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await hub.CreateRoom(anteAmount: 999, maxRaise: 10);
+
+        analytics.Received(1).Track("c1", AnalyticsEvents.RoomCreated, Arg.Is<IReadOnlyDictionary<string, object>>(properties =>
+            HasProperty(properties, AnalyticsProperties.AnteAmount, 5)
+            && HasProperty(properties, AnalyticsProperties.MaxRaise, 10)
+            && HasProperty(properties, AnalyticsProperties.IsGuest, true)));
+    }
+
+    [Fact]
+    public async Task JoinRoom_TracksRoomJoined()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "c1", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await hub.JoinRoom(room.Code);
+
+        analytics.Received(1).Track("c1", AnalyticsEvents.RoomJoined, Arg.Any<IReadOnlyDictionary<string, object>>());
+    }
+
+    [Fact]
+    public async Task StartGame_TracksGameStartedForEachHumanButNotBots()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        room.AddBot();
+        room.SetReady("c0", true);
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "c0", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await hub.StartGame();
+
+        analytics.Received(1).Track(Arg.Any<string>(), AnalyticsEvents.GameStarted, Arg.Any<IReadOnlyDictionary<string, object>>());
+        analytics.Received(1).Track("c0", AnalyticsEvents.GameStarted, Arg.Is<IReadOnlyDictionary<string, object>>(properties =>
+            HasProperty(properties, AnalyticsProperties.PlayerCount, 2)
+            && HasProperty(properties, AnalyticsProperties.BotCount, 1)
+            && properties.ContainsKey(AnalyticsProperties.BotAggression)));
+    }
+
+    [Fact]
+    public async Task JoinRoom_WhenTheRoomCannotBeJoined_TracksNothing()
+    {
+        var registry = NewRegistry();
+        Room room = StartedRoom(registry);
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "late", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinRoom(room.Code));
+
+        analytics.DidNotReceiveWithAnyArgs().Track(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Ante_WhenNoAnteIsOwed_TracksNothing()
+    {
+        var registry = NewRegistry();
+        StartedRoom(registry);
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "c0", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.Ante());
+
+        analytics.DidNotReceiveWithAnyArgs().Track(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_WhenNotInARoom_TracksNothing()
+    {
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(NewRegistry(), "nobody", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.LeaveRoom());
+
+        analytics.DidNotReceiveWithAnyArgs().Track(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task StartGame_WhenItCannotStart_TracksNothing()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "c0", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.StartGame());
+
+        analytics.DidNotReceive().Track(Arg.Any<string>(), AnalyticsEvents.GameStarted, Arg.Any<IReadOnlyDictionary<string, object>>());
+    }
+
+    [Fact]
+    public async Task LeaveRoom_FromALobby_TracksTheLobbyStage()
+    {
+        var registry = NewRegistry();
+        var room = registry.Create();
+        room.AddMember("c0", "Alice");
+        room.AddMember("c1", "Bob");
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "c1", TestServices.NoAccounts(), out _, out _, analytics);
+
+        await hub.LeaveRoom();
+
+        analytics.Received(1).Track("c1", AnalyticsEvents.PlayerLeftRoom, Arg.Is<IReadOnlyDictionary<string, object>>(properties =>
+            HasProperty(properties, AnalyticsProperties.RoomState, nameof(RoomState.Lobby)) && !properties.ContainsKey(AnalyticsProperties.GamePhase)));
+    }
+
+    [Fact]
+    public async Task LeaveRoom_DuringALiveGame_TracksTheStageTheGameWasIn()
+    {
+        var registry = NewRegistry();
+        Room room = ThreePlayerStartedRoom(registry);
+        var analytics = Substitute.For<IGameAnalytics>();
+        var hub = BuildHub(registry, "c0", TestServices.NoAccounts(), out _, out _, analytics);
+        string phaseBeforeLeaving = room.Game!.GamePhase.ToString();
+
+        await hub.LeaveRoom();
+
+        analytics.Received(1).Track("c0", AnalyticsEvents.PlayerLeftRoom, Arg.Is<IReadOnlyDictionary<string, object>>(properties =>
+            HasProperty(properties, AnalyticsProperties.RoomState, nameof(RoomState.InProgress))
+            && HasProperty(properties, AnalyticsProperties.GamePhase, phaseBeforeLeaving)));
     }
 
     [Fact]
