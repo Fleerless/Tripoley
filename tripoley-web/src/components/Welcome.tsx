@@ -7,8 +7,10 @@ import {
   signInAsGuest,
 } from "../api/session";
 import { googleConfigured, googleDisplayName, renderGoogleButton } from "../api/google";
-import { appleConfigured, signInWithApple } from "../api/apple";
-import { features } from "../native/features";
+import { type AppleCredential, appleConfigured, signInWithApple } from "../api/apple";
+import { activePlatform, features } from "../native/features";
+import { signInWithAppleNative, signInWithGoogleNative } from "../native/nativeAuth";
+import { nativeAppleConfigured, nativeGoogleConfigured } from "../native/nativeAuthConfig";
 
 type Mode = "choose" | "guest" | "username";
 type Provider = "google" | "apple";
@@ -22,7 +24,10 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const googleSlot = useRef<HTMLDivElement>(null);
-  const socialAuth = features().socialAuth;
+  const native = activePlatform() === "native";
+  const nativeGoogle = nativeGoogleConfigured(import.meta.env);
+  const nativeApple = nativeAppleConfigured(import.meta.env);
+  const showSocial = features().socialAuth && (!native || nativeGoogle || nativeApple);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -36,37 +41,49 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
     }
   }
 
-  function handleCredential(credential: string) {
-    void run(async () => {
-      const result = await googleSignIn(credential);
-      if (result.needsUsername) {
-        setIdToken(credential);
-        setProvider("google");
-        setUsername(googleDisplayName(credential));
-        setMode("username");
-      } else {
-        onSignedIn();
-      }
-    });
+  async function completeGoogle(credential: string) {
+    const result = await googleSignIn(credential);
+    if (result.needsUsername) {
+      setIdToken(credential);
+      setProvider("google");
+      setUsername(googleDisplayName(credential));
+      setMode("username");
+    } else {
+      onSignedIn();
+    }
   }
+
+  async function completeApple(credential: AppleCredential | null) {
+    if (!credential) return;
+    const result = await appleSignIn(credential.idToken);
+    if (result.needsUsername) {
+      setIdToken(credential.idToken);
+      setProvider("apple");
+      setUsername(credential.name);
+      setMode("username");
+    } else {
+      onSignedIn();
+    }
+  }
+
+  function handleCredential(credential: string) {
+    void run(() => completeGoogle(credential));
+  }
+
+  const continueWithGoogle = () =>
+    run(async () => {
+      const credential = await signInWithGoogleNative();
+      if (credential) await completeGoogle(credential);
+    });
 
   const continueWithApple = () =>
     run(async () => {
-      const credential = await signInWithApple();
-      if (!credential) return;
-      const result = await appleSignIn(credential.idToken);
-      if (result.needsUsername) {
-        setIdToken(credential.idToken);
-        setProvider("apple");
-        setUsername(credential.name);
-        setMode("username");
-      } else {
-        onSignedIn();
-      }
+      const credential = native ? await signInWithAppleNative() : await signInWithApple();
+      await completeApple(credential);
     });
 
   useEffect(() => {
-    if (mode !== "choose" || !googleConfigured() || !googleSlot.current) return;
+    if (native || mode !== "choose" || !googleConfigured() || !googleSlot.current) return;
     void renderGoogleButton(googleSlot.current, handleCredential).catch((e: unknown) =>
       setError(e instanceof Error ? e.message : String(e)),
     );
@@ -99,21 +116,38 @@ export function Welcome({ onSignedIn }: { onSignedIn: () => void }) {
         {mode === "choose" && (
           <>
             <p className="muted">
-              {socialAuth
+              {showSocial
                 ? "Sign in to keep your chips, or play a quick game as a guest."
                 : "Play a quick game as a guest."}
             </p>
-            {socialAuth && (
+            {showSocial && (
               <>
-                {googleConfigured() ? (
-                  <div className="google-slot" ref={googleSlot} />
+                {native ? (
+                  <>
+                    {nativeGoogle && (
+                      <button className="btn-google" onClick={() => void continueWithGoogle()} disabled={busy}>
+                        Sign in with Google
+                      </button>
+                    )}
+                    {nativeApple && (
+                      <button className="btn-apple" onClick={() => void continueWithApple()} disabled={busy}>
+                        Sign in with Apple
+                      </button>
+                    )}
+                  </>
                 ) : (
-                  <p className="muted">Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).</p>
-                )}
-                {appleConfigured() && (
-                  <button className="btn-apple" onClick={() => void continueWithApple()} disabled={busy}>
-                    Sign in with Apple
-                  </button>
+                  <>
+                    {googleConfigured() ? (
+                      <div className="google-slot" ref={googleSlot} />
+                    ) : (
+                      <p className="muted">Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).</p>
+                    )}
+                    {appleConfigured() && (
+                      <button className="btn-apple" onClick={() => void continueWithApple()} disabled={busy}>
+                        Sign in with Apple
+                      </button>
+                    )}
+                  </>
                 )}
                 <div className="divider">or</div>
               </>

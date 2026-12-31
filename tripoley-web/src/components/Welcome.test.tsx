@@ -29,6 +29,11 @@ vi.mock("../api/session", () => ({
   appleSignIn: vi.fn(),
   appleCompleteUsername: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("../native/nativeAuth", () => ({
+  signInWithGoogleNative: vi.fn(),
+  signInWithAppleNative: vi.fn(),
+  signOutNative: vi.fn(),
+}));
 
 import {
   googleSignIn,
@@ -38,6 +43,7 @@ import {
   appleCompleteUsername,
 } from "../api/session";
 import { signInWithApple } from "../api/apple";
+import { signInWithAppleNative, signInWithGoogleNative } from "../native/nativeAuth";
 import { Welcome } from "./Welcome";
 
 beforeEach(() => {
@@ -45,7 +51,11 @@ beforeEach(() => {
   googleMock.credentialCb = null;
   appleMock.configured = false;
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  localStorage.clear();
+});
 
 describe("Welcome", () => {
   it("offers guest play and notes when Google is not configured", () => {
@@ -177,5 +187,73 @@ describe("Welcome", () => {
 
     expect(appleCompleteUsername).toHaveBeenCalledWith("apple-id", "Ada Apple");
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+  });
+
+  describe("on native", () => {
+    function goNative(configured = true) {
+      localStorage.setItem("tripoley.platform", "native");
+      if (configured) {
+        vi.stubEnv("VITE_GOOGLE_WEB_CLIENT_ID", "web-id");
+        vi.stubEnv("VITE_GOOGLE_IOS_CLIENT_ID", "ios-id");
+        vi.stubEnv("VITE_APPLE_NATIVE_CLIENT_ID", "com.app");
+      }
+    }
+
+    it("renders native sign-in buttons and never the web Google slot", async () => {
+      goNative();
+      render(<Welcome onSignedIn={vi.fn()} />);
+
+      expect(screen.getByRole("button", { name: /sign in with google/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /sign in with apple/i })).toBeInTheDocument();
+      await waitFor(() => expect(googleMock.credentialCb).toBeNull());
+    });
+
+    it("routes the native Google id token through googleSignIn", async () => {
+      goNative();
+      vi.mocked(signInWithGoogleNative).mockResolvedValue("native-gid");
+      vi.mocked(googleSignIn).mockResolvedValue({ needsUsername: false, token: "t" });
+      const onSignedIn = vi.fn();
+      render(<Welcome onSignedIn={onSignedIn} />);
+
+      await userEvent.click(screen.getByRole("button", { name: /sign in with google/i }));
+
+      expect(googleSignIn).toHaveBeenCalledWith("native-gid");
+      await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+    });
+
+    it("does nothing when native Google sign-in is cancelled", async () => {
+      goNative();
+      vi.mocked(signInWithGoogleNative).mockResolvedValue(null);
+      const onSignedIn = vi.fn();
+      render(<Welcome onSignedIn={onSignedIn} />);
+
+      await userEvent.click(screen.getByRole("button", { name: /sign in with google/i }));
+
+      expect(googleSignIn).not.toHaveBeenCalled();
+      expect(onSignedIn).not.toHaveBeenCalled();
+    });
+
+    it("routes the native Apple id token through appleSignIn", async () => {
+      goNative();
+      vi.mocked(signInWithAppleNative).mockResolvedValue({ idToken: "native-aid", name: "Ada Apple" });
+      vi.mocked(appleSignIn).mockResolvedValue({ needsUsername: false, token: "t" });
+      const onSignedIn = vi.fn();
+      render(<Welcome onSignedIn={onSignedIn} />);
+
+      await userEvent.click(screen.getByRole("button", { name: /sign in with apple/i }));
+
+      expect(appleSignIn).toHaveBeenCalledWith("native-aid");
+      await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+    });
+
+    it("degrades to guest-only when no native client ids are configured", () => {
+      goNative(false);
+      render(<Welcome onSignedIn={vi.fn()} />);
+
+      expect(screen.getByRole("button", { name: /continue as guest/i })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /sign in with google/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /sign in with apple/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/^or$/i)).not.toBeInTheDocument();
+    });
   });
 });
