@@ -183,7 +183,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
             Game = new Game(_members.Select(member => member.Player), _random, betLimit: MaxRaise, anteAmount: AnteAmount);
             Game.StartNewDeal();
-            BeginDealTransition();
+            ArmPhaseClockNoLock();
             State = RoomState.InProgress;
             _startInitiated = false;
             PublishGameStartedNoLock();
@@ -311,8 +311,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
             bool played = Game.TryPlayCard(seatIndex, card);
             PublishOutcomesNoLock();
-            if (Game.GamePhase == GamePhase.MichiganComplete)
-                _transitionDeadline = _time.GetUtcNow() + _revealDuration;
+            if (Game.GamePhase == GamePhase.MichiganComplete) ArmPhaseClockNoLock();
             return played;
         }
     }
@@ -438,7 +437,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         if (Game.GamePhase == GamePhase.GameComplete)
             State = RoomState.Completed;
         else if (Game.GamePhase == GamePhase.DealComplete)
-            BeginDealTransition();
+            ArmPhaseClockNoLock();
     }
 
     public bool TryAnte(string userId)
@@ -480,11 +479,15 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
-    private void BeginDealTransition()
+    private void ArmPhaseClockNoLock()
     {
-        _transitionDeadline = Game?.GamePhase == GamePhase.DealComplete
-            ? _time.GetUtcNow() + _dealAnimationDuration
-            : null;
+        _transitionDeadline = Game?.GamePhase switch
+        {
+            GamePhase.DealComplete => _time.GetUtcNow() + _dealAnimationDuration,
+            GamePhase.HeartsInProgress => _time.GetUtcNow() + _revealDuration,
+            GamePhase.MichiganComplete => _time.GetUtcNow() + _revealDuration,
+            _ => null,
+        };
     }
 
     public bool AdvanceTransitionIfDue()
@@ -494,26 +497,16 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (Game is null || _transitionDeadline is not { } deadline || _time.GetUtcNow() < deadline)
                 return false;
 
-            switch (Game.GamePhase)
+            if (!Game.AdvancePhase())
             {
-                case GamePhase.DealComplete:
-                    Game.StartHeartsPhase();
-                    PublishOutcomesNoLock();
-                    _transitionDeadline = _time.GetUtcNow() + _revealDuration;
-                    return true;
-                case GamePhase.HeartsInProgress:
-                    Game.StartPokerPhase();
-                    _transitionDeadline = null;
-                    return true;
-                case GamePhase.MichiganComplete:
-                    _transitionDeadline = null;
-                    Game.EndMichiganSummary();
-                    AdvanceToNextDealNoLock();
-                    return true;
-                default:
-                    _transitionDeadline = null;
-                    return false;
+                _transitionDeadline = null;
+                return false;
             }
+
+            PublishOutcomesNoLock();
+            ArmPhaseClockNoLock();
+            if (Game.GamePhase == GamePhase.WaitingForDeal) AdvanceToNextDealNoLock();
+            return true;
         }
     }
 
@@ -574,10 +567,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             State = RoomState.Completed;
         else if (Game.GamePhase == GamePhase.WaitingForDeal)
             AdvanceToNextDealNoLock();
-        else if (Game.GamePhase == GamePhase.MichiganComplete)
-            _transitionDeadline = _time.GetUtcNow() + _revealDuration;
-        else if (Game.GamePhase == GamePhase.DealComplete)
-            BeginDealTransition();
+        else if (Game.GamePhase is GamePhase.MichiganComplete or GamePhase.DealComplete)
+            ArmPhaseClockNoLock();
 
         if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
     }

@@ -245,6 +245,24 @@ public class Game
         if (GamePhase == GamePhase.MichiganComplete) GamePhase = GamePhase.WaitingForDeal;
     }
 
+    public bool AdvancePhase()
+    {
+        switch (GamePhase)
+        {
+            case GamePhase.DealComplete:
+                StartHeartsPhase();
+                return true;
+            case GamePhase.HeartsInProgress:
+                StartPokerPhase();
+                return true;
+            case GamePhase.MichiganComplete:
+                EndMichiganSummary();
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public bool TryPlayCard(int playerIndex, Card card)
     {
         if (CurrentMichiganRound == null || GamePhase != GamePhase.MichiganRummyInProgress) return false;
