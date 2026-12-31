@@ -26,6 +26,7 @@
     "@fontsource/orbitron": "^6.0.0",
     "@fontsource/pacifico": "^6.0.1",
     "@microsoft/signalr": "^10.0.11",
+    "@sentry/react": "^11.28.0",
     "@stripe/react-stripe-js": "^8.0.1",
     "@stripe/stripe-js": "^10.5.1",
     "motion": "^14.9.0",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.2",
+    "@sentry/vite-plugin": "^11.28.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.9",

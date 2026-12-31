@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import * as Sentry from '@sentry/react'
+import './sentry'
 import '@fontsource/orbitron/500.css'
 import '@fontsource/orbitron/700.css'
 import '@fontsource/orbitron/800.css'
@@ -23,8 +25,10 @@ void initNative()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AdProvider ads={ads}>
-      <App />
-    </AdProvider>
+    <Sentry.ErrorBoundary fallback={<p>Something went wrong.</p>}>
+      <AdProvider ads={ads}>
+        <App />
+      </AdProvider>
+    </Sentry.ErrorBoundary>
   </StrictMode>,
 )

@@ -2,9 +2,11 @@
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -25,7 +27,26 @@ const string ClientCorsPolicy = "client";
 const string GameHubPath = "/hubs/gamehub";
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSignalR()
+
+var appVersion = builder.Configuration["APP_VERSION"] ?? "dev";
+
+builder.WebHost.UseSentry(options =>
+{
+    options.Dsn = builder.Configuration["Sentry:Dsn"] ?? string.Empty;
+    options.Environment = builder.Environment.EnvironmentName;
+    options.Release = appVersion;
+    options.SendDefaultPii = false;
+    options.SetBeforeSend(sentryEvent =>
+    {
+        if (sentryEvent.Request.Url is { Length: > 0 } url)
+            sentryEvent.Request.Url = RedactAccessToken(url);
+        if (sentryEvent.Request.QueryString is { Length: > 0 } query)
+            sentryEvent.Request.QueryString = RedactAccessToken(query);
+        return sentryEvent;
+    });
+});
+
+builder.Services.AddSignalR(options => options.AddFilter<SentryHubFilter>())
     .AddJsonProtocol(options =>
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -159,8 +180,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-var appVersion = app.Configuration["APP_VERSION"] ?? "dev";
-
 app.MapGet("/", () => "Tripoley API is healthy.");
 app.MapGet("/version", () => appVersion);
 
@@ -289,5 +308,8 @@ app.MapBillingEndpoints(SessionMintPolicy);
 app.MapHub<GameHub>(GameHubPath);
 
 app.Run();
+
+static string RedactAccessToken(string value) =>
+    Regex.Replace(value, "access_token=[^&]*", "access_token=[Filtered]", RegexOptions.IgnoreCase);
 
 public partial class Program;
