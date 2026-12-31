@@ -17,7 +17,7 @@ public static class GameBroadcaster
     public static async Task BroadcastGameStateAsync(IHubClients<IClientProxy> clients, Room room)
     {
         int? anteSecondsRemaining = room.AnteSecondsRemaining();
-        var (state, hands) = room.ReadGame((game, members) =>
+        var ((state, hands), sequence) = room.ReadGameSequenced((game, members) =>
         {
             var connected = members.ToDictionary(member => member.Player.Id, member => member.IsConnected);
             var botIds = members.Where(member => member.IsBot).Select(member => member.Player.Id).ToHashSet();
@@ -28,7 +28,7 @@ public static class GameBroadcaster
             return (stateView, handViews);
         });
 
-        await clients.Group(room.Code).SendAsync(ClientEvents.GameStateUpdated, state);
+        await clients.Group(room.Code).SendAsync(ClientEvents.GameStateUpdated, state with { Sequence = sequence });
 
         foreach (var (userId, view) in hands)
             await clients.User(userId).SendAsync(ClientEvents.HandUpdated, view);

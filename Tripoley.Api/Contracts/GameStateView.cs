@@ -17,5 +17,6 @@ public sealed record GameStateView(
     PokerStateView? Poker,
     PokerShowdownView? PokerShowdown,
     MichiganSummaryView? MichiganSummary,
-    AnteGateView? AnteGate
+    AnteGateView? AnteGate,
+    long Sequence = 0
 );
