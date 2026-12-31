@@ -1,0 +1,105 @@
+.howto {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 104px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  line-height: 1.6;
+}
+
+.howto-header {
+  align-items: center;
+  text-align: center;
+}
+
+.howto h1 {
+  margin: 0;
+  font-size: 32px;
+  text-transform: uppercase;
+}
+
+.howto h2 {
+  margin: 0;
+  font-size: 22px;
+  text-transform: uppercase;
+}
+
+.howto p,
+.howto li {
+  margin: 0;
+  font-size: 14px;
+}
+
+.howto ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.howto a {
+  color: var(--brass-lt);
+}
+
+.howto-lead {
+  color: #c9d3e3;
+}
+
+.howto-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.howto a.howto-play {
+  display: inline-block;
+  padding: 10px 20px;
+  border: 1px solid var(--pink);
+  border-radius: 8px;
+  background: linear-gradient(160deg, var(--pink), #b5325a);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.howto a.howto-play:hover {
+  border-color: var(--brass-lt);
+  box-shadow: 0 0 16px rgba(255, 93, 143, 0.5);
+}
+
+.howto-section {
+  scroll-margin-top: 16px;
+}
+
+.howto-section .howto-play {
+  align-self: flex-start;
+}
+
+.howto-footer {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #9fb0c8;
+}
+
+@media (max-width: 600px) {
+  .howto {
+    padding-top: 84px;
+  }
+  .howto h1 {
+    font-size: 24px;
+  }
+}

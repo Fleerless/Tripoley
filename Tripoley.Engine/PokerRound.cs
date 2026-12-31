@@ -77,6 +77,8 @@ public class PokerRound : IInteractiveRound
         return _selected[seatIndex];
     }
 
+    public int ContenderCount => ContenderSeats().Count;
+
     public IReadOnlyDictionary<int, PokerHandRank> Contenders() =>
         ContenderSeats().ToDictionary(seat => seat, seat => PokerEvaluator.Evaluate(_selected[seat]!));
 

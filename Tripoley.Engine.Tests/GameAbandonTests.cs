@@ -27,6 +27,26 @@ public class GameAbandonTests
     }
 
     [Fact]
+    public void Abandon_WithoutForfeit_LeaverKeepsTheirStackAndOnlyThePoolsGoToTheSurvivor()
+    {
+        Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
+        Game game = CreateDealtGame(players);
+        EnterMichigan(game, firstLeaderIndex: 0);
+        int leaverStack = players[1].ChipCount;
+
+        game.Abandon(players[1].Id, forfeitChips: false);
+
+        Assert.True(game.IsAbandoned(players[1].Id));
+        Assert.Equal(GamePhase.GameComplete, game.GamePhase);
+        Assert.Equal(0, TotalPoolChips(game));
+        // Unlike a forfeit (which would zero the leaver), the leaver keeps their own stack; the survivor
+        // sweeps only the pools, so the 200 chips in play split between them rather than all landing on one.
+        Assert.True(leaverStack > 0);
+        Assert.Equal(leaverStack, players[1].ChipCount);
+        Assert.Equal(200 - leaverStack, players[0].ChipCount);
+    }
+
+    [Fact]
     public void Abandon_WhenGameAlreadyComplete_IsANoOp()
     {
         Player[] players = [new Player(chipCount: 100, name: "Jeff"), new Player(chipCount: 100, name: "Ann")];
@@ -114,7 +134,7 @@ public class GameAbandonTests
         game.Abandon(players[0].Id);
 
         Assert.Null(game.CurrentMichiganRound!.WinnerIndex);
-        Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
         // The leaver forfeits their whole 91-chip stack into the pools; the two remaining players each pay
         // one chip per held card into the Kitty. Pools hold antes (27) + forfeit (91) + per-card (2) = 120.
         Assert.Equal(0, players[0].ChipCount);
@@ -122,6 +142,7 @@ public class GameAbandonTests
         Assert.Equal(90, players[2].ChipCount);
         Assert.Equal(120, TotalPoolChips(game));
 
+        game.EndMichiganSummary();
         game.StartNewDeal();
 
         // The abandoned player is never dealt in again and never antes again.
@@ -198,6 +219,7 @@ public class GameAbandonTests
         // WaitingForDeal: seat 0 takes the Kitty (3) plus one chip per held card from the two losers (2 + 1),
         // landing on 97; seat 1 pays 2 -> 89; seat 2 pays 1 -> 90. Non-Kitty pools keep their antes (24).
         game.TryPlayCard(0, new Card(Suit.Hearts, Rank.Two));
+        game.EndMichiganSummary();
         Assert.Equal(GamePhase.WaitingForDeal, game.GamePhase);
         Assert.Equal(97, players[0].ChipCount);
         Assert.Equal(89, players[1].ChipCount);

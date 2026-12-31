@@ -1,32 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
-using Testcontainers.PostgreSql;
-using Tripoley.Data;
 
-namespace Tripoley.Api.Tests;
+namespace Tripoley.Data.Tests;
 
-public sealed class PostgresFixture : IAsyncLifetime
-{
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .Build();
-
-    public async Task InitializeAsync()
-    {
-        await _container.StartAsync();
-        await using var db = NewContext();
-        await db.Database.MigrateAsync();
-    }
-
-    public TripoleyDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<TripoleyDbContext>()
-            .UseNpgsql(_container.GetConnectionString())
-            .Options);
-
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
-}
-
-public sealed class EfAccountRepositoryTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+[Collection("Postgres")]
+public sealed class EfAccountRepositoryTests(PostgresFixture fixture)
 {
     private EfAccountRepository Repo(TripoleyDbContext db) => new(db, new FakeTimeProvider());
 
@@ -119,13 +97,33 @@ public sealed class EfAccountRepositoryTests(PostgresFixture fixture) : IClassFi
     }
 
     [Fact]
-    public async Task FindByGoogleSubjectAsync_ReturnsTheMatchingAccount()
+    public async Task FindByExternalSubjectAsync_ReturnsTheMatchingAccount()
     {
         await using var db = fixture.NewContext();
         string subject = $"sub-{Guid.NewGuid()}";
         await Repo(db).CreateAsync(subject, $"u{Guid.NewGuid():N}"[..12], null);
 
-        Assert.NotNull(await Repo(db).FindByGoogleSubjectAsync(subject));
-        Assert.Null(await Repo(db).FindByGoogleSubjectAsync($"missing-{Guid.NewGuid()}"));
+        Assert.NotNull(await Repo(db).FindByExternalSubjectAsync(subject));
+        Assert.Null(await Repo(db).FindByExternalSubjectAsync($"missing-{Guid.NewGuid()}"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesTheAccountAndCascadesStats()
+    {
+        await using var db = fixture.NewContext();
+        var account = await Repo(db).CreateAsync($"sub-{Guid.NewGuid()}", $"u{Guid.NewGuid():N}"[..12], null);
+
+        Assert.True(await Repo(db).DeleteAsync(account.Id));
+
+        Assert.Null(await Repo(db).GetAsync(account.Id));
+        Assert.Empty(await db.AccountStats.Where(s => s.AccountId == account.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WithAnUnknownAccount_ReturnsFalse()
+    {
+        await using var db = fixture.NewContext();
+
+        Assert.False(await Repo(db).DeleteAsync(Guid.NewGuid()));
     }
 }

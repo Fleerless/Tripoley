@@ -44,6 +44,99 @@ public class GameAnteGateTests
     }
 
     [Fact]
+    public void OpenAnteGate_HoldsRefillableShortPlayersAtTheGateInsteadOfEndingTheGame()
+    {
+        Player rich = new(chipCount: 100, name: "Rich");
+        Player broke = new(chipCount: 0, name: "Broke");
+        Game game = new([rich, broke]);
+
+        game.OpenAnteGate(new HashSet<Guid> { broke.Id });
+
+        Assert.Equal(GamePhase.AwaitingAntes, game.GamePhase);
+        Assert.True(game.OwesAnte(rich.Id));
+        Assert.True(game.OwesAnte(broke.Id));
+    }
+
+    [Fact]
+    public void OpenAnteGate_DoesNotHoldShortPlayersWhoAreNotRefillable()
+    {
+        Player[] players = [new(chipCount: 100, name: "A"), new(chipCount: 100, name: "B"), new(chipCount: 0, name: "Guest")];
+        Game game = new(players);
+
+        game.OpenAnteGate(new HashSet<Guid>());
+
+        Assert.Equal(GamePhase.AwaitingAntes, game.GamePhase);
+        Assert.False(game.OwesAnte(players[2].Id));
+    }
+
+    [Fact]
+    public void OpenAnteGate_DoesNotHoldAnAbandonedRefillablePlayer()
+    {
+        Player[] players = [new(chipCount: 100, name: "A"), new(chipCount: 100, name: "B"), new(chipCount: 0, name: "Gone")];
+        Game game = new(players);
+        game.Abandon(players[2].Id);
+        game.OpenAnteGate(new HashSet<Guid> { players[2].Id });
+
+        Assert.False(game.OwesAnte(players[2].Id));
+    }
+
+    [Fact]
+    public void TryAnte_ForAShortPlayer_ReturnsFalseUntilTheyTopUp()
+    {
+        Player rich = new(chipCount: 100, name: "Rich");
+        Player broke = new(chipCount: 0, name: "Broke");
+        Game game = new([rich, broke]);
+        game.OpenAnteGate(new HashSet<Guid> { broke.Id });
+        game.TryAnte(rich.Id);
+
+        Assert.False(game.TryAnte(broke.Id));
+        Assert.True(game.OwesAnte(broke.Id));
+
+        broke.AddChips(100);
+
+        Assert.True(game.TryAnte(broke.Id));
+        Assert.Equal(GamePhase.DealComplete, game.GamePhase);
+        Assert.Equal(91, broke.ChipCount);
+    }
+
+    [Fact]
+    public void Abandon_AtTheGate_WhenEveryShortPlayerIsKicked_DealsTheAffordableOnes()
+    {
+        Player[] players =
+        [
+            new(chipCount: 100, name: "A"),
+            new(chipCount: 100, name: "B"),
+            new(chipCount: 0, name: "Short 1"),
+            new(chipCount: 3, name: "Short 2"),
+        ];
+        Game game = new(players);
+        game.OpenAnteGate(new HashSet<Guid> { players[2].Id, players[3].Id });
+        game.TryAnte(players[0].Id);
+        game.TryAnte(players[1].Id);
+
+        game.Abandon(players[2].Id);
+        Assert.Equal(GamePhase.AwaitingAntes, game.GamePhase);
+        game.Abandon(players[3].Id);
+
+        Assert.Equal(GamePhase.DealComplete, game.GamePhase);
+        Assert.Equal(2, game.CurrentDeal!.Seats.Count);
+    }
+
+    [Fact]
+    public void Abandon_AtTheGate_WhenTheOnlyShortPlayerIsKickedFromATwoPlayerGame_EndsTheGame()
+    {
+        Player rich = new(chipCount: 100, name: "Rich");
+        Player broke = new(chipCount: 0, name: "Broke");
+        Game game = new([rich, broke]);
+        game.OpenAnteGate(new HashSet<Guid> { broke.Id });
+        game.TryAnte(rich.Id);
+
+        game.Abandon(broke.Id);
+
+        Assert.Equal(GamePhase.GameComplete, game.GamePhase);
+    }
+
+    [Fact]
     public void TryAnte_OnceEveryoneConsents_DealsAndCollectsTheAnte()
     {
         Player[] players = CreatePlayers(3);

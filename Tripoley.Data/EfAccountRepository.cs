@@ -4,19 +4,19 @@ namespace Tripoley.Data;
 
 public sealed class EfAccountRepository(TripoleyDbContext db, TimeProvider time) : IAccountRepository
 {
-    public Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default) =>
-        db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.GoogleSubject == googleSubject, cancellationToken);
+    public Task<Account?> FindByExternalSubjectAsync(string externalSubject, CancellationToken cancellationToken = default) =>
+        db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.ExternalSubject == externalSubject, cancellationToken);
 
     public Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
-    public async Task<Account> CreateAsync(string googleSubject, string username, string? email,
+    public async Task<Account> CreateAsync(string externalSubject, string username, string? email,
         CancellationToken cancellationToken = default)
     {
         var now = time.GetUtcNow();
         var account = new Account
         {
-            GoogleSubject = googleSubject,
+            ExternalSubject = externalSubject,
             Username = username,
             Email = email,
             ChipBalance = Account.StartingChips,
@@ -25,8 +25,38 @@ public sealed class EfAccountRepository(TripoleyDbContext db, TimeProvider time)
         };
 
         db.Accounts.Add(account);
+        db.AccountStats.Add(new AccountStats { AccountId = account.Id });
         await db.SaveChangesAsync(cancellationToken);
         return account;
+    }
+
+    public async Task<bool> UpdateProfileAsync(Guid id, string username, string? avatarKey,
+        CancellationToken cancellationToken = default)
+    {
+        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        if (account is null) return false;
+
+        account.Username = username;
+        account.AvatarKey = avatarKey;
+        account.UpdatedAt = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        int deleted = await db.Accounts.Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken);
+        return deleted > 0;
+    }
+
+    public async Task UpdateEmailAsync(Guid id, string? email, CancellationToken cancellationToken = default)
+    {
+        var now = time.GetUtcNow();
+        await db.Accounts
+            .Where(a => a.Id == id && a.Email != email)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(a => a.Email, email)
+                .SetProperty(a => a.UpdatedAt, _ => now), cancellationToken);
     }
 
     private static readonly IReadOnlyDictionary<Guid, int> NoAmounts = new Dictionary<Guid, int>();

@@ -11,11 +11,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Tripoley.Api.Analytics;
 using Tripoley.Api.Auth;
+using Tripoley.Api.Billing;
 using Tripoley.Api.Bots;
 using Tripoley.Api.Contracts;
 using Tripoley.Api.Hubs;
+using Tripoley.Api.Profile;
 using Tripoley.Api.Rooms;
+using Tripoley.Api.Stats;
 using Tripoley.Data;
 using Tripoley.Engine;
 
@@ -45,12 +49,17 @@ builder.WebHost.UseSentry(options =>
 builder.Services.AddSignalR(options => options.AddFilter<SentryHubFilter>())
     .AddJsonProtocol(options =>
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.AddGameAnalytics();
 
 builder.Services.AddDbContext<TripoleyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Tripoley"),
         npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddScoped<IAccountRepository, EfAccountRepository>();
+builder.Services.AddScoped<IAccountStatsRepository, EfAccountStatsRepository>();
+builder.Services.AddScoped<IChipPurchaseRepository, EfChipPurchaseRepository>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TripoleyDbContext>("database", tags: ["ready"]);
@@ -62,6 +71,8 @@ builder.Services.Configure<HealthCheckServiceOptions>(options =>
         registration.Timeout = TimeSpan.FromSeconds(5);
 });
 
+builder.Services.AddSingleton<OutcomeChannel>();
+builder.Services.AddHostedService<StatsRecorder>();
 builder.Services.AddSingleton<IRoomRegistry, InMemoryRoomRegistry>();
 builder.Services.AddSingleton<WalletSettlementService>();
 builder.Services.AddHostedService<IdleRoomSweeper>();
@@ -85,6 +96,13 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddOptions<GoogleOptions>().Bind(builder.Configuration.GetSection(GoogleOptions.SectionName));
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
+
+builder.Services.AddOptions<AppleOptions>().Bind(builder.Configuration.GetSection(AppleOptions.SectionName));
+builder.Services.AddSingleton<IAppleTokenValidator, AppleTokenValidator>();
+
+builder.Services.AddOptions<StripeOptions>().Bind(builder.Configuration.GetSection(StripeOptions.SectionName));
+builder.Services.AddSingleton<IStripeCheckoutGateway, StripeCheckoutGateway>();
+builder.Services.AddScoped<ChipPurchaseFulfiller>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -137,6 +155,9 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+if (app.Services.GetRequiredService<IGameAnalytics>() is NullGameAnalytics)
+    app.Logger.LogInformation("Product analytics disabled: {SettingKey} is not configured.", AnalyticsExtensions.ProjectTokenKey);
+
 if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
@@ -177,44 +198,95 @@ app.MapPost("/auth/guest", (GuestRequest request, SessionTokenIssuer issuer) =>
     return Results.Ok(new SessionResponse(issuer.Issue(Guid.NewGuid().ToString(), name, isGuest: true)));
 }).RequireRateLimiting(SessionMintPolicy);
 
-app.MapPost("/auth/google", async (GoogleRequest request, IGoogleTokenValidator validator,
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/auth/dev-login", async (TripoleyDbContext db, SessionTokenIssuer issuer,
+        TimeProvider time, CancellationToken cancellationToken) =>
+    {
+        var subject = ExternalIdentity.Key(ExternalIdentity.Google, "dev-seed-profile");
+        var account = await db.Accounts.FirstOrDefaultAsync(a => a.ExternalSubject == subject, cancellationToken);
+        if (account is null)
+        {
+            var now = time.GetUtcNow();
+            account = new Account
+            {
+                ExternalSubject = subject,
+                Username = "AceOfSpades",
+                Email = "demo@tripoley.dev",
+                AvatarKey = "chrome-skull",
+                ChipBalance = 2450,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            db.Accounts.Add(account);
+            db.AccountStats.Add(new AccountStats
+            {
+                AccountId = account.Id,
+                GamesPlayed = 42,
+                PokerHandsPlayed = 118,
+                PokerHandsWon = 74,
+                MichiganRoundsWon = 16,
+            });
+            foreach (var type in new[]
+            {
+                AchievementType.PokerPot25,
+                AchievementType.PokerPot50,
+                AchievementType.MichiganRoundWin,
+                AchievementType.PokerFullHouse,
+            })
+            {
+                db.AccountAchievements.Add(new AccountAchievement
+                {
+                    AccountId = account.Id,
+                    Type = type,
+                    UnlockedAt = now,
+                });
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return Results.Ok(new SessionResponse(issuer.Issue(account.Id.ToString(), account.Username, isGuest: false)));
+    });
+}
+
+app.MapPost("/auth/google", async (OAuthRequest request, IGoogleTokenValidator validator,
     IAccountRepository accounts, SessionTokenIssuer issuer, CancellationToken cancellationToken) =>
 {
     var identity = await validator.ValidateAsync(request.IdToken, cancellationToken);
     if (identity is null) return Results.Unauthorized();
 
-    var account = await accounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
-    if (account is null) return Results.Ok(new GoogleAuthResponse(NeedsUsername: true, Token: null));
-
-    var token = issuer.Issue(account.Id.ToString(), account.Username, isGuest: false);
-    return Results.Ok(new GoogleAuthResponse(NeedsUsername: false, Token: token));
+    var subject = ExternalIdentity.Key(ExternalIdentity.Google, identity.Subject);
+    return await OAuthSignIn.ResolveAsync(subject, identity.Email, accounts, issuer, cancellationToken);
 }).RequireRateLimiting(SessionMintPolicy);
 
-app.MapPost("/auth/google/complete", async (GoogleCompleteRequest request, IGoogleTokenValidator validator,
+app.MapPost("/auth/google/complete", async (OAuthCompleteRequest request, IGoogleTokenValidator validator,
     IAccountRepository accounts, SessionTokenIssuer issuer, CancellationToken cancellationToken) =>
 {
     var identity = await validator.ValidateAsync(request.IdToken, cancellationToken);
     if (identity is null) return Results.Unauthorized();
 
-    if (!UsernameRules.TryNormalize(request.Username, out var username, out var error))
-        return Results.BadRequest(new { error });
+    var subject = ExternalIdentity.Key(ExternalIdentity.Google, identity.Subject);
+    return await OAuthSignIn.CompleteAsync(subject, identity.Email, request.Username, accounts, issuer, cancellationToken);
+}).RequireRateLimiting(SessionMintPolicy);
 
-    var existing = await accounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
-    if (existing is not null)
-        return Results.Ok(new SessionResponse(issuer.Issue(existing.Id.ToString(), existing.Username, isGuest: false)));
+app.MapPost("/auth/apple", async (OAuthRequest request, IAppleTokenValidator validator,
+    IAccountRepository accounts, SessionTokenIssuer issuer, CancellationToken cancellationToken) =>
+{
+    var identity = await validator.ValidateAsync(request.IdToken, cancellationToken);
+    if (identity is null) return Results.Unauthorized();
 
-    try
-    {
-        var account = await accounts.CreateAsync(identity.Subject, username, identity.Email, cancellationToken);
-        return Results.Ok(new SessionResponse(issuer.Issue(account.Id.ToString(), account.Username, isGuest: false)));
-    }
-    catch (DbUpdateException)
-    {
-        var raced = await accounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
-        if (raced is not null)
-            return Results.Ok(new SessionResponse(issuer.Issue(raced.Id.ToString(), raced.Username, isGuest: false)));
-        return Results.Conflict(new { error = "That username is taken." });
-    }
+    var subject = ExternalIdentity.Key(ExternalIdentity.Apple, identity.Subject);
+    return await OAuthSignIn.ResolveAsync(subject, identity.Email, accounts, issuer, cancellationToken);
+}).RequireRateLimiting(SessionMintPolicy);
+
+app.MapPost("/auth/apple/complete", async (OAuthCompleteRequest request, IAppleTokenValidator validator,
+    IAccountRepository accounts, SessionTokenIssuer issuer, CancellationToken cancellationToken) =>
+{
+    var identity = await validator.ValidateAsync(request.IdToken, cancellationToken);
+    if (identity is null) return Results.Unauthorized();
+
+    var subject = ExternalIdentity.Key(ExternalIdentity.Apple, identity.Subject);
+    return await OAuthSignIn.CompleteAsync(subject, identity.Email, request.Username, accounts, issuer, cancellationToken);
 }).RequireRateLimiting(SessionMintPolicy);
 
 app.MapGet("/me", async (ClaimsPrincipal user, IAccountRepository accounts, CancellationToken cancellationToken) =>
@@ -229,6 +301,9 @@ app.MapGet("/me", async (ClaimsPrincipal user, IAccountRepository accounts, Canc
 
     return Results.Ok(new MeResponse(displayName, Game.StartingChips, IsGuest: true));
 }).RequireAuthorization();
+
+app.MapProfileEndpoints(SessionMintPolicy);
+app.MapBillingEndpoints(SessionMintPolicy);
 
 app.MapHub<GameHub>(GameHubPath);
 

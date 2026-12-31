@@ -1,12 +1,13 @@
 namespace Tripoley.Api.Rooms;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Tripoley.Api.Stats;
 using Tripoley.Engine;
 
 
 public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
-    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
-    Random? random = null) : IRoomRegistry
+    TimeSpan? dealAnimationDuration = null, TimeSpan? revealDuration = null,
+    Random? random = null, OutcomeChannel? outcomes = null) : IRoomRegistry
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, Room> _roomByUser = new();
@@ -18,9 +19,10 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
         {
             string code = GenerateCode();
             var room = new Room(code, random: random, timeProvider: _time,
-                dealAnimationDuration: dealAnimationDuration, heartsRevealDuration: heartsRevealDuration,
+                dealAnimationDuration: dealAnimationDuration, revealDuration: revealDuration,
                 anteAmount: anteAmount, betLimit: betLimit);
             room.MemberAdded += userId => _roomByUser[userId] = room;
+            if (outcomes is not null) room.OutcomesProduced += outcomes.Publish;
             if (_rooms.TryAdd(code, room)) return room;
         }
     }
@@ -40,6 +42,17 @@ public sealed class InMemoryRoomRegistry(TimeProvider? timeProvider = null,
         if (!_roomByUser.TryGetValue(userId, out var room)) return null;
 
         room.Leave(userId);
+
+        _roomByUser.TryRemove(new KeyValuePair<string, Room>(userId, room));
+        if (!room.HasHumans())
+            Remove(room.Code);
+        return room;
+    }
+    public Room? CashOutAtGate(string userId)
+    {
+        if (!_roomByUser.TryGetValue(userId, out var room)) return null;
+
+        room.CashOutAtGate(userId);
 
         _roomByUser.TryRemove(new KeyValuePair<string, Room>(userId, room));
         if (!room.HasHumans())

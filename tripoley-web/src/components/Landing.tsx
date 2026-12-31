@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Identity } from "../api/session";
 import type { Game } from "../useGame";
+import { AdSlot } from "../ads/AdSlot";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { StakeSlider } from "./StakeSlider";
 
@@ -8,10 +9,12 @@ export function Landing({
   game,
   identity,
   onSignOut,
+  onOpenProfile,
 }: {
   game: Game;
   identity: Identity;
   onSignOut: () => void;
+  onOpenProfile: () => void;
 }) {
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState(false);
@@ -35,23 +38,41 @@ export function Landing({
 
   return (
     <div className="screen">
-      <ConnectionStatus connected={game.connected} error={game.error} />
+      <div className="landing-header">
+        <ConnectionStatus connected={game.connected} error={game.error} />
+        <a className="link-btn" href="/how-to-play.html">
+          how to play
+        </a>
+        <a className="link-btn" href="/privacy-policy.html">
+          privacy
+        </a>
+      </div>
 
       <div className="panel">
         <div className="whoami">
           <span className="field-label">
-            playing as <strong>{name}</strong>
+            <strong>{name}</strong>
             {identity.isGuest && " (guest)"}
           </span>
-          <button className="link-btn" onClick={onSignOut}>
-            sign out
-          </button>
+          <span>
+            {!identity.isGuest && (
+              <button className="link-btn" onClick={onOpenProfile}>
+                profile
+              </button>
+            )}
+            <button className="link-btn" onClick={onSignOut}>
+              sign out
+            </button>
+          </span>
         </div>
+        {identity.isGuest && (
+          <p className="muted">Sign in with Google to keep your stats, achievements and profile.</p>
+        )}
 
         <div className="create-room">
           <div className="stakes">
             <StakeSlider
-              label="ante (chips per pool)"
+              label="ante (per pool)"
               ariaLabel="ante per pool"
               min={1}
               max={5}
@@ -108,6 +129,8 @@ export function Landing({
           ))}
         </div>
       </div>
+
+      <AdSlot placement="landing" />
     </div>
   );
 }

@@ -10,11 +10,8 @@ public sealed class WalletSettlementService(
     public Task SettleAsync(Room room, bool force = false) =>
         CreditAll(room, room.SettleWallets(force));
 
-    public Task CreditLeaverRefundAsync(Room room)
-    {
-        var refund = room.TakePendingLeaverRefund();
-        return CreditAll(room, refund is { } single ? [single] : []);
-    }
+    public Task CreditLeaverRefundAsync(Room room) =>
+        CreditAll(room, room.TakePendingLeaverRefunds());
 
     private async Task CreditAll(Room room, IReadOnlyList<WalletSettlement> settlements)
     {

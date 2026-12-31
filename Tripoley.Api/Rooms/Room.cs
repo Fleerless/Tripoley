@@ -1,10 +1,11 @@
 using Tripoley.Api.Bots;
+using Tripoley.Api.Stats;
 using Tripoley.Engine;
 
 namespace Tripoley.Api.Rooms;
 
 public sealed class Room(string code, Random? random = null, TimeProvider? timeProvider = null,
-    TimeSpan? dealAnimationDuration = null, TimeSpan? heartsRevealDuration = null,
+    TimeSpan? dealAnimationDuration = null, TimeSpan? revealDuration = null,
     int anteAmount = Game.DefaultAnteAmount, int betLimit = Game.DefaultBetLimit)
 {
     public string Code { get; } = code;
@@ -26,15 +27,17 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private static readonly TimeSpan AnteTimeout = TimeSpan.FromSeconds(30);
     private DateTimeOffset? _anteDeadline;
     private readonly TimeSpan _dealAnimationDuration = dealAnimationDuration ?? TimeSpan.FromSeconds(2);
-    private readonly TimeSpan _heartsRevealDuration = heartsRevealDuration ?? TimeSpan.FromSeconds(7);
+    private readonly TimeSpan _revealDuration = revealDuration ?? TimeSpan.FromSeconds(5);
     private DateTimeOffset? _transitionDeadline;
     private double _botAggression = DefaultBotAggression;
     private const double DefaultBotAggression = 0.5;
     private bool _startInitiated;
     private bool _walletSettled;
-    private WalletSettlement? _pendingLeaverRefund;
+    private readonly HashSet<string> _appliedPurchases = [];
+    private readonly List<WalletSettlement> _pendingLeaverRefunds = [];
 
     public event Action<string>? MemberAdded;
+    public event Action<IReadOnlyList<AccountEvent>>? OutcomesProduced;
 
     public RoomMember? AddMember(string userId, string name, Guid? accountId = null)
     {
@@ -182,6 +185,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             BeginDealTransition();
             State = RoomState.InProgress;
             _startInitiated = false;
+            PublishGameStartedNoLock();
             return true;
         }
     }
@@ -222,6 +226,22 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
+    public bool TryTopUp(Guid accountId, string purchaseId, int chips)
+    {
+        lock (_lock)
+        {
+            if (_appliedPurchases.Contains(purchaseId)) return true;
+            if (State != RoomState.InProgress || Game is null || _walletSettled) return false;
+
+            RoomMember? member = WalletMembersNoLock().FirstOrDefault(m => m.AccountId == accountId);
+            if (member is null || Game.IsAbandoned(member.Player.Id)) return false;
+
+            member.Player.AddChips(chips);
+            _appliedPurchases.Add(purchaseId);
+            return true;
+        }
+    }
+
     public IReadOnlyList<WalletSettlement> SettleWallets(bool force = false)
     {
         lock (_lock)
@@ -239,13 +259,13 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
-    public WalletSettlement? TakePendingLeaverRefund()
+    public IReadOnlyList<WalletSettlement> TakePendingLeaverRefunds()
     {
         lock (_lock)
         {
-            var refund = _pendingLeaverRefund;
-            _pendingLeaverRefund = null;
-            return refund;
+            WalletSettlement[] refunds = [.. _pendingLeaverRefunds];
+            _pendingLeaverRefunds.Clear();
+            return refunds;
         }
     }
 
@@ -273,7 +293,11 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             int seatIndex = SeatIndexOfNoLock(userId);
             if (seatIndex < 0) return false;
 
-            return Game.TryPlayCard(seatIndex, card);
+            bool played = Game.TryPlayCard(seatIndex, card);
+            PublishOutcomesNoLock();
+            if (Game.GamePhase == GamePhase.MichiganComplete)
+                _transitionDeadline = _time.GetUtcNow() + _revealDuration;
+            return played;
         }
     }
 
@@ -287,6 +311,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             bool selected = Game.TrySelectPokerCards(seatIndex, cards);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return selected;
         }
@@ -302,6 +327,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             bool acted = Game.TryPokerAction(seatIndex, action, amount);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return acted;
         }
@@ -317,6 +343,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             Game.ConfirmPokerResult(seatIndex);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return true;
         }
@@ -333,6 +360,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (seatIndex < 0) return false;
 
             Game.GhostConfirmPokerResult(seatIndex);
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return true;
         }
@@ -345,6 +373,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (Game is null || _pokerConfirmDeadline is not { } deadline || _time.GetUtcNow() < deadline) return false;
 
             Game.ForcePokerConfirmTimeout();
+            PublishOutcomesNoLock();
             RefreshPokerConfirmDeadline();
             return true;
         }
@@ -370,7 +399,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         if (State != RoomState.InProgress || Game is null) return false;
         if (Game.GamePhase != GamePhase.WaitingForDeal) return false;
 
-        Game.OpenAnteGate();
+        Game.OpenAnteGate(WalletMembersNoLock().Select(member => member.Player.Id).ToHashSet());
         AnteBotsNoLock();
         ReconcileAfterAnteNoLock();
 
@@ -453,11 +482,17 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             {
                 case GamePhase.DealComplete:
                     Game.StartHeartsPhase();
-                    _transitionDeadline = _time.GetUtcNow() + _heartsRevealDuration;
+                    PublishOutcomesNoLock();
+                    _transitionDeadline = _time.GetUtcNow() + _revealDuration;
                     return true;
                 case GamePhase.HeartsInProgress:
                     Game.StartPokerPhase();
                     _transitionDeadline = null;
+                    return true;
+                case GamePhase.MichiganComplete:
+                    _transitionDeadline = null;
+                    Game.EndMichiganSummary();
+                    AdvanceToNextDealNoLock();
                     return true;
                 default:
                     _transitionDeadline = null;
@@ -478,24 +513,57 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id) && otherHumansRemain)
             {
                 Game.Abandon(member.Player.Id);
-                if (Game.GamePhase == GamePhase.GameComplete)
-                    State = RoomState.Completed;
-                else if (Game.GamePhase == GamePhase.WaitingForDeal)
-                    AdvanceToNextDealNoLock();
-                else if (Game.GamePhase == GamePhase.DealComplete)
-                    BeginDealTransition();
-
-                if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
+                PublishOutcomesNoLock();
+                ApplyPostAbandonTransitionNoLock();
             }
             else if (State == RoomState.InProgress && member.AccountId is { } leaverAccount && !_walletSettled)
             {
-                _pendingLeaverRefund = new WalletSettlement(leaverAccount, member.Player.ChipCount);
+                _pendingLeaverRefunds.Add(new WalletSettlement(leaverAccount, member.Player.ChipCount));
             }
 
             _members.Remove(member);
             RefreshEmptySince();
             return true;
         }
+    }
+
+    public bool CashOutAtGate(string userId)
+    {
+        lock (_lock)
+        {
+            RoomMember? member = FindMemberNoLock(userId);
+            if (member is null) return false;
+
+            if (member.AccountId is { } leaverAccount && !_walletSettled)
+                _pendingLeaverRefunds.Add(new WalletSettlement(leaverAccount, member.Player.ChipCount));
+
+            if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id))
+            {
+                Game.Abandon(member.Player.Id, forfeitChips: false);
+                PublishOutcomesNoLock();
+                ApplyPostAbandonTransitionNoLock();
+            }
+
+            _members.Remove(member);
+            RefreshEmptySince();
+            return true;
+        }
+    }
+
+    private void ApplyPostAbandonTransitionNoLock()
+    {
+        if (Game is null) return;
+
+        if (Game.GamePhase == GamePhase.GameComplete)
+            State = RoomState.Completed;
+        else if (Game.GamePhase == GamePhase.WaitingForDeal)
+            AdvanceToNextDealNoLock();
+        else if (Game.GamePhase == GamePhase.MichiganComplete)
+            _transitionDeadline = _time.GetUtcNow() + _revealDuration;
+        else if (Game.GamePhase == GamePhase.DealComplete)
+            BeginDealTransition();
+
+        if (Game.GamePhase != GamePhase.AwaitingAntes) _anteDeadline = null;
     }
 
     // Keep `read` CPU-only: no I/O, so the lock is never held across an await.
@@ -506,6 +574,53 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             if (Game is null) throw new InvalidOperationException("No game in progress.");
             return read(Game, _members);
         }
+    }
+
+    private void PublishGameStartedNoLock()
+    {
+        List<AccountEvent> events = [.. WalletMembersNoLock().Select(member => (AccountEvent)new GameStarted(member.AccountId!.Value))];
+        if (events.Count > 0) OutcomesProduced?.Invoke(events);
+    }
+
+    private void PublishOutcomesNoLock()
+    {
+        if (Game is null) return;
+
+        IReadOnlyList<GameOutcome> outcomes = Game.DrainOutcomes();
+        List<AccountEvent> events = [.. outcomes.SelectMany(AccountEventsFor)];
+        if (events.Count > 0) OutcomesProduced?.Invoke(events);
+    }
+
+    private IEnumerable<AccountEvent> AccountEventsFor(GameOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case MichiganRoundWon won:
+                if (AccountOfSeatNoLock(won.SeatIndex) is { } michiganWinner)
+                    yield return new MichiganRoundWin(michiganWinner);
+                break;
+
+            case HeartsSettled settled:
+                foreach (var bySeat in settled.Awards.GroupBy(award => award.SeatIndex))
+                    if (AccountOfSeatNoLock(bySeat.Key) is { } holder)
+                        yield return new HeartsPayout(holder, bySeat.Select(award => award.Pool).ToHashSet());
+                break;
+
+            case PokerRoundResolved resolved:
+                foreach (int seat in resolved.DealtInSeats)
+                    if (AccountOfSeatNoLock(seat) is { } player)
+                        yield return new PokerHandPlayed(player, resolved.Winners.FirstOrDefault(winner => winner.SeatIndex == seat));
+                break;
+        }
+    }
+
+    private Guid? AccountOfSeatNoLock(int seatIndex)
+    {
+        if (Game?.CurrentDeal is not { } deal) return null;
+
+        Guid playerId = deal.Seats[seatIndex].Player.Id;
+        RoomMember? member = _members.FirstOrDefault(candidate => candidate.Player.Id == playerId);
+        return member is { IsBot: false, AccountId: { } accountId } ? accountId : null;
     }
 
     private RoomMember? FindMemberNoLock(string userId) =>

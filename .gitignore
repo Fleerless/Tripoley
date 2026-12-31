@@ -11,7 +11,12 @@ coverage-report/
 AGENTS.md
 CLAUDE.md
 dry-solid-review.md
+*ad-card.md
 
 # editor swap files
 *.swp
 *.swo
+
+# breaking-change detector scratch output
+/base-contracts.ts
+/report.md

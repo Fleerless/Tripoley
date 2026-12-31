@@ -234,9 +234,40 @@ public class GameStateProjectorTests
         Assert.All(expectedA, card => Assert.DoesNotContain(card, viewB.PokerSelection!));
     }
 
+    [Fact]
+    public void ToGameStateView_AtTheMichiganSummary_MapsTheSettlementToTheView()
+    {
+        Room room = PokerRoom(2);
+        PokerTestDriver.PlayMichiganToSettlement(room);
+        Game game = room.Game!;
+
+        Assert.Equal(GamePhase.MichiganComplete, game.GamePhase);
+        MichiganSettlement settlement = game.CurrentMichiganSettlement!;
+
+        GameStateView view = GameStateProjector.ToGameStateView(game);
+
+        MichiganSummaryView summary = view.MichiganSummary!;
+        Assert.Equal(settlement.WinnerSeatIndex, summary.WinnerSeatIndex);
+        int expectedChipsWon = settlement.WinnerSeatIndex is null
+            ? settlement.KittyChips
+            : settlement.KittyChips + settlement.Payments.Sum(payment => payment.Chips);
+        Assert.Equal(expectedChipsWon, summary.ChipsWon);
+        Assert.Equal(
+            settlement.Payments.Select(payment => (payment.SeatIndex, payment.Chips)),
+            summary.Payments.Select(payment => (payment.SeatIndex, payment.Chips)));
+    }
+
+    [Fact]
+    public void ToGameStateView_OutsideTheMichiganSummary_CarriesNoSummary()
+    {
+        Room room = PokerRoom(2);
+
+        Assert.Null(GameStateProjector.ToGameStateView(room.Game!).MichiganSummary);
+    }
+
     private static Room PokerRoom(int players)
     {
-        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         for (int seat = 0; seat < players; seat++)
         {
             room.AddMember($"u{seat}", $"P{seat}");

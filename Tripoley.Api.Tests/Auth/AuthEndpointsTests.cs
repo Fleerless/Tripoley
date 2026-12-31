@@ -23,37 +23,15 @@ public sealed class AuthEndpointsTests : IDisposable
             Task.FromResult(idToken == "bad" ? null : Identity);
     }
 
-    private sealed class FakeAccounts : IAccountRepository
+    private sealed class FakeApple : IAppleTokenValidator
     {
-        private readonly List<Account> _store = [];
+        public AppleIdentity? Identity { get; set; }
 
-        public Task<Account?> FindByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_store.FirstOrDefault(a => a.GoogleSubject == googleSubject));
-
-        public Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_store.FirstOrDefault(a => a.Id == id));
-
-        public Task<Account> CreateAsync(string googleSubject, string username, string? email, CancellationToken cancellationToken = default)
-        {
-            if (_store.Any(a => string.Equals(a.Username, username, StringComparison.OrdinalIgnoreCase)))
-                throw new DbUpdateException("duplicate username");
-
-            var account = new Account
-            {
-                GoogleSubject = googleSubject,
-                Username = username,
-                Email = email,
-                ChipBalance = Account.StartingChips,
-            };
-            _store.Add(account);
-            return Task.FromResult(account);
-        }
-
-        public Task<WithdrawAllResult> TryWithdrawAllAsync(IReadOnlyList<Guid> accountIds, int minimum, CancellationToken cancellationToken = default) => Task.FromResult(new WithdrawAllResult(BuyInResult.Success, new Dictionary<Guid, int>()));
-        public Task CreditAsync(Guid id, int amount, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<AppleIdentity?> ValidateAsync(string idToken, CancellationToken cancellationToken = default) =>
+            Task.FromResult(idToken == "bad" ? null : Identity);
     }
 
-    private sealed class Factory(FakeGoogle google, FakeAccounts accounts) : WebApplicationFactory<Program>
+    private sealed class Factory(FakeGoogle google, FakeApple apple, FakeAccounts accounts) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -63,6 +41,8 @@ public sealed class AuthEndpointsTests : IDisposable
             {
                 services.RemoveAll<IGoogleTokenValidator>();
                 services.AddSingleton<IGoogleTokenValidator>(google);
+                services.RemoveAll<IAppleTokenValidator>();
+                services.AddSingleton<IAppleTokenValidator>(apple);
                 services.RemoveAll<IAccountRepository>();
                 services.AddScoped<IAccountRepository>(_ => accounts);
             });
@@ -70,13 +50,14 @@ public sealed class AuthEndpointsTests : IDisposable
     }
 
     private readonly FakeGoogle _google = new();
+    private readonly FakeApple _apple = new();
     private readonly FakeAccounts _accounts = new();
     private readonly Factory _factory;
     private readonly HttpClient _client;
 
     public AuthEndpointsTests()
     {
-        _factory = new Factory(_google, _accounts);
+        _factory = new Factory(_google, _apple, _accounts);
         _client = _factory.CreateClient();
     }
 
@@ -99,7 +80,7 @@ public sealed class AuthEndpointsTests : IDisposable
     [Fact]
     public async Task Google_WithAnInvalidToken_IsUnauthorized()
     {
-        var response = await _client.PostAsJsonAsync("/auth/google", new GoogleRequest("bad"));
+        var response = await _client.PostAsJsonAsync("/auth/google", new OAuthRequest("bad"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -109,9 +90,9 @@ public sealed class AuthEndpointsTests : IDisposable
     {
         _google.Identity = new GoogleIdentity("google-sub-1", "a@example.com", "Ada");
 
-        var response = await _client.PostAsJsonAsync("/auth/google", new GoogleRequest("good"));
+        var response = await _client.PostAsJsonAsync("/auth/google", new OAuthRequest("good"));
 
-        var body = await response.Content.ReadFromJsonAsync<GoogleAuthResponse>();
+        var body = await response.Content.ReadFromJsonAsync<OAuthAuthResponse>();
         Assert.True(body!.NeedsUsername);
         Assert.Null(body.Token);
     }
@@ -120,13 +101,25 @@ public sealed class AuthEndpointsTests : IDisposable
     public async Task Google_WithAnExistingAccount_IssuesAToken()
     {
         _google.Identity = new GoogleIdentity("google-sub-2", "a@example.com", "Ada");
-        await _accounts.CreateAsync("google-sub-2", "ada", "a@example.com");
+        await _accounts.CreateAsync(ExternalIdentity.Key(ExternalIdentity.Google, "google-sub-2"), "ada", "a@example.com");
 
-        var response = await _client.PostAsJsonAsync("/auth/google", new GoogleRequest("good"));
+        var response = await _client.PostAsJsonAsync("/auth/google", new OAuthRequest("good"));
 
-        var body = await response.Content.ReadFromJsonAsync<GoogleAuthResponse>();
+        var body = await response.Content.ReadFromJsonAsync<OAuthAuthResponse>();
         Assert.False(body!.NeedsUsername);
         Assert.False(string.IsNullOrWhiteSpace(body.Token));
+    }
+
+    [Fact]
+    public async Task Google_WithAnExistingAccount_SyncsTheLatestGoogleEmail()
+    {
+        _google.Identity = new GoogleIdentity("google-sub-7", "new@example.com", "Ada");
+        var account = await _accounts.CreateAsync(
+            ExternalIdentity.Key(ExternalIdentity.Google, "google-sub-7"), "ada7", "old@example.com");
+
+        await _client.PostAsJsonAsync("/auth/google", new OAuthRequest("good"));
+
+        Assert.Equal("new@example.com", (await _accounts.GetAsync(account.Id))!.Email);
     }
 
     [Fact]
@@ -134,7 +127,7 @@ public sealed class AuthEndpointsTests : IDisposable
     {
         _google.Identity = new GoogleIdentity("google-sub-3", null, null);
 
-        var response = await _client.PostAsJsonAsync("/auth/google/complete", new GoogleCompleteRequest("good", "no"));
+        var response = await _client.PostAsJsonAsync("/auth/google/complete", new OAuthCompleteRequest("good", "no"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -144,12 +137,12 @@ public sealed class AuthEndpointsTests : IDisposable
     {
         _google.Identity = new GoogleIdentity("google-sub-4", "ada@example.com", "Ada");
 
-        var response = await _client.PostAsJsonAsync("/auth/google/complete", new GoogleCompleteRequest("good", "ada_lovelace"));
+        var response = await _client.PostAsJsonAsync("/auth/google/complete", new OAuthCompleteRequest("good", "ada_lovelace"));
 
         response.EnsureSuccessStatusCode();
         var session = await response.Content.ReadFromJsonAsync<SessionResponse>();
         Assert.False(string.IsNullOrWhiteSpace(session!.Token));
-        Assert.NotNull(await _accounts.FindByGoogleSubjectAsync("google-sub-4"));
+        Assert.NotNull(await _accounts.FindByExternalSubjectAsync(ExternalIdentity.Key(ExternalIdentity.Google, "google-sub-4")));
     }
 
     [Fact]
@@ -158,9 +151,78 @@ public sealed class AuthEndpointsTests : IDisposable
         _google.Identity = new GoogleIdentity("google-sub-5", null, null);
         await _accounts.CreateAsync("someone-else", "taken_name", null);
 
-        var response = await _client.PostAsJsonAsync("/auth/google/complete", new GoogleCompleteRequest("good", "taken_name"));
+        var response = await _client.PostAsJsonAsync("/auth/google/complete", new OAuthCompleteRequest("good", "taken_name"));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Apple_WithAnInvalidToken_IsUnauthorized()
+    {
+        var response = await _client.PostAsJsonAsync("/auth/apple", new OAuthRequest("bad"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Apple_WithNoExistingAccount_AsksForAUsername()
+    {
+        _apple.Identity = new AppleIdentity("apple-sub-1", "a@privaterelay.appleid.com");
+
+        var response = await _client.PostAsJsonAsync("/auth/apple", new OAuthRequest("good"));
+
+        var body = await response.Content.ReadFromJsonAsync<OAuthAuthResponse>();
+        Assert.True(body!.NeedsUsername);
+        Assert.Null(body.Token);
+    }
+
+    [Fact]
+    public async Task AppleComplete_CreatesAnAccountUnderTheAppleProvider()
+    {
+        _apple.Identity = new AppleIdentity("shared-sub", "grace@example.com");
+
+        var response = await _client.PostAsJsonAsync("/auth/apple/complete", new OAuthCompleteRequest("good", "grace_apple"));
+
+        response.EnsureSuccessStatusCode();
+        Assert.NotNull(await _accounts.FindByExternalSubjectAsync(ExternalIdentity.Key(ExternalIdentity.Apple, "shared-sub")));
+        Assert.Null(await _accounts.FindByExternalSubjectAsync(ExternalIdentity.Key(ExternalIdentity.Google, "shared-sub")));
+    }
+
+    [Fact]
+    public async Task AppleComplete_WithoutAnEmail_StoresNoEmail()
+    {
+        _apple.Identity = new AppleIdentity("apple-sub-2", null);
+
+        var response = await _client.PostAsJsonAsync("/auth/apple/complete", new OAuthCompleteRequest("good", "apple_ada"));
+
+        response.EnsureSuccessStatusCode();
+        var account = await _accounts.FindByExternalSubjectAsync(ExternalIdentity.Key(ExternalIdentity.Apple, "apple-sub-2"));
+        Assert.Null(account!.Email);
+    }
+
+    [Fact]
+    public async Task DeleteAccount_RemovesTheAccount()
+    {
+        var account = await _accounts.CreateAsync(
+            ExternalIdentity.Key(ExternalIdentity.Google, "to-delete"), "deleteme", null);
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", TestTokens.MintAccount(account.Id, "deleteme"));
+
+        var response = await _client.DeleteAsync("/me/account");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(await _accounts.GetAsync(account.Id));
+    }
+
+    [Fact]
+    public async Task DeleteAccount_ForAGuestToken_IsForbidden()
+    {
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", TestTokens.MintGuest("Guest Greg"));
+
+        var response = await _client.DeleteAsync("/me/account");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -177,7 +239,8 @@ public sealed class AuthEndpointsTests : IDisposable
     [Fact]
     public async Task Me_ForAnAccountToken_ReportsTheWalletBalance()
     {
-        var account = await _accounts.CreateAsync("google-sub-6", "grace", null);
+        var account = await _accounts.CreateAsync(
+            ExternalIdentity.Key(ExternalIdentity.Google, "google-sub-6"), "grace", null);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.MintAccount(account.Id, "grace"));
 
         var me = await _client.GetFromJsonAsync<MeResponse>("/me");

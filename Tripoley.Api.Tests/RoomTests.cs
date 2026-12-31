@@ -310,7 +310,7 @@ public class RoomTests
     [Fact]
     public void AdvanceToNextDeal_AntesBotsAutomaticallySoOnlyHumansOweAtTheGate()
     {
-        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "human", "Jeff");
         RoomMember bot = room.AddBot()!;
         room.StartGame();
@@ -340,6 +340,95 @@ public class RoomTests
         time.Advance(TimeSpan.FromSeconds(31));
 
         Assert.Equal(["user-1", "user-2"], room.OverdueAnteUserIds().OrderBy(id => id));
+    }
+
+    [Fact]
+    public void AdvanceToNextDeal_HoldsABrokeAccountAtTheGateUntilTheyTopUpAndAnte()
+    {
+        Room room = CreateStartedRoomWithAccounts(out _, out Guid bobAccount, new FakeTimeProvider());
+        PlayOutRound(room);
+        DrainChips(room, "user-bob");
+
+        room.AdvanceToNextDeal();
+
+        Assert.Equal(GamePhase.AwaitingAntes, room.Game!.GamePhase);
+        Assert.True(room.TryAnte("user-alice"));
+        Assert.False(room.TryAnte("user-bob"));
+
+        Assert.True(room.TryTopUp(bobAccount, "stripe:cs_1", 100));
+
+        Assert.True(room.TryAnte("user-bob"));
+        Assert.Equal(GamePhase.DealComplete, room.Game.GamePhase);
+    }
+
+    [Fact]
+    public void OverdueAnteUserIds_IncludesABrokeAccountWhoNeverTopsUp()
+    {
+        FakeTimeProvider time = new();
+        Room room = CreateStartedRoomWithAccounts(out _, out _, time);
+        PlayOutRound(room);
+        DrainChips(room, "user-bob");
+        room.AdvanceToNextDeal();
+        room.TryAnte("user-alice");
+
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        Assert.Equal(["user-bob"], room.OverdueAnteUserIds());
+    }
+
+    [Fact]
+    public void CashOutAtGate_WhenEveryGateHumanTimesOut_RefundsAllChipsIncludingTheAutoWinnersSweptPools()
+    {
+        FakeTimeProvider time = new();
+        Room room = CreateStartedRoomWithAccounts(out Guid aliceAccount, out Guid bobAccount, time);
+        PlayOutRound(room);
+        room.AdvanceToNextDeal();
+
+        int totalBefore = TotalChips(room);
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        foreach (string userId in room.OverdueAnteUserIds())
+            room.CashOutAtGate(userId);
+
+        var refunds = room.TakePendingLeaverRefunds();
+        Assert.Equal(new HashSet<Guid> { aliceAccount, bobAccount }, refunds.Select(r => r.AccountId).ToHashSet());
+        Assert.Equal(totalBefore, refunds.Sum(r => r.Chips));
+        Assert.Empty(room.Members());
+    }
+
+    [Fact]
+    public void TryTopUp_WhenTheRoomIsNotInProgressOrTheAccountIsNotSeated_ReturnsFalse()
+    {
+        Room lobby = new("ABCD");
+        Guid account = Guid.NewGuid();
+        lobby.AddMember("user-alice", "Alice", account);
+        Room started = CreateStartedRoomWithAccounts(out _, out _, new FakeTimeProvider());
+
+        Assert.False(lobby.TryTopUp(account, "stripe:cs_1", 100));
+        Assert.False(started.TryTopUp(Guid.NewGuid(), "stripe:cs_2", 100));
+    }
+
+    [Fact]
+    public void TryTopUp_AddsChipsOnceForTheSamePurchase()
+    {
+        Room room = CreateStartedRoomWithAccounts(out Guid aliceAccount, out _, new FakeTimeProvider());
+        int before = room.FindMember("user-alice")!.Player.ChipCount;
+
+        Assert.True(room.TryTopUp(aliceAccount, "stripe:cs_1", 100));
+        Assert.True(room.TryTopUp(aliceAccount, "stripe:cs_1", 100));
+
+        Assert.Equal(before + 100, room.FindMember("user-alice")!.Player.ChipCount);
+    }
+
+    [Fact]
+    public void TryTopUp_AfterTheWalletsSettled_ReturnsFalseSoTheChipsGoToTheWalletInstead()
+    {
+        Room room = CreateStartedRoomWithAccounts(out Guid aliceAccount, out _, new FakeTimeProvider());
+        room.SettleWallets(force: true);
+        int before = room.FindMember("user-alice")!.Player.ChipCount;
+
+        Assert.False(room.TryTopUp(aliceAccount, "stripe:cs_1", 100));
+        Assert.Equal(before, room.FindMember("user-alice")!.Player.ChipCount);
     }
 
     [Fact]
@@ -504,7 +593,7 @@ public class RoomTests
     {
         FakeTimeProvider time = new();
         Room room = new("ABCD", new Random(1), time,
-            dealAnimationDuration: TimeSpan.FromSeconds(2), heartsRevealDuration: TimeSpan.FromSeconds(7));
+            dealAnimationDuration: TimeSpan.FromSeconds(2), revealDuration: TimeSpan.FromSeconds(7));
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -523,9 +612,40 @@ public class RoomTests
     }
 
     [Fact]
+    public void Michigan_HoldsAtTheSummaryUntilAdvanced_ThenOpensTheNextAnteGate()
+    {
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PokerTestDriver.PlayMichiganToSettlement(room);
+
+        Assert.Equal(GamePhase.MichiganComplete, room.Game!.GamePhase);
+        Assert.NotNull(room.Game.CurrentMichiganSettlement);
+
+        Assert.True(room.AdvanceTransitionIfDue());
+        Assert.Equal(GamePhase.AwaitingAntes, room.Game.GamePhase);
+    }
+
+    [Fact]
+    public void Michigan_RevealTransition_CompletesTheGameWhenTooFewCanAnte()
+    {
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+        PokerTestDriver.PlayMichiganToSettlement(room);
+        DrainChips(room, "user-2");
+
+        Assert.True(room.AdvanceTransitionIfDue());
+        Assert.Equal(RoomState.Completed, room.State);
+        Assert.Equal(GamePhase.GameComplete, room.Game!.GamePhase);
+    }
+
+    [Fact]
     public void GhostConfirmPoker_AtTheGate_LetsTheTableAdvanceWithoutTheDisconnectedPlayer()
     {
-        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", new Random(1), dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -540,7 +660,7 @@ public class RoomTests
 
     private static Room CreateThreePlayerRoom(Random? random = null)
     {
-        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         AddReadyMember(room, "user-3", "Cy");
@@ -553,7 +673,7 @@ public class RoomTests
 
     private static Room CreateStartedRoom(Random? random)
     {
-        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, heartsRevealDuration: TimeSpan.Zero);
+        Room room = new("ABCD", random, dealAnimationDuration: TimeSpan.Zero, revealDuration: TimeSpan.Zero);
         AddReadyMember(room, "user-1", "Jeff");
         AddReadyMember(room, "user-2", "Ann");
         room.StartGame();
@@ -603,6 +723,29 @@ public class RoomTests
         Assert.Equal(Game.StartingChips, room.FindMember("c2")!.Player.ChipCount);
     }
 
+    private static Room CreateStartedRoomWithAccounts(out Guid aliceAccount, out Guid bobAccount, TimeProvider time)
+    {
+        aliceAccount = Guid.NewGuid();
+        bobAccount = Guid.NewGuid();
+        Room room = new("ABCD", new Random(1), time, TimeSpan.Zero, TimeSpan.Zero);
+        room.AddMember("user-alice", "Alice", aliceAccount);
+        room.AddMember("user-bob", "Bob", bobAccount);
+        room.SetReady("user-alice", true);
+        room.SetReady("user-bob", true);
+        room.StartGame();
+        return room;
+    }
+
+    private static void DrainChips(Room room, string userId)
+    {
+        Player player = room.FindMember(userId)!.Player;
+        player.TryRemoveChips(player.ChipCount);
+    }
+
+    private static int TotalChips(Room room) =>
+        room.Members().Sum(member => member.Player.ChipCount)
+        + Enum.GetValues<ChipPoolType>().Sum(type => room.Game!.Pools.Get(type).ChipCount);
+
     private static void AddReadyMember(Room room, string userId, string name)
     {
         room.AddMember(userId, name);
@@ -611,35 +754,7 @@ public class RoomTests
 
     private static void PlayOutRound(Room room)
     {
-        PokerTestDriver.DriveToMichigan(room);
-        Game game = room.Game!;
-        while (game.GamePhase == GamePhase.MichiganRummyInProgress)
-        {
-            (string userId, Card card) = NextLegalMove(room, game);
-            Assert.True(room.TryPlayCard(userId, card));
-        }
+        PokerTestDriver.PlayMichiganToSettlement(room);
+        room.Game!.EndMichiganSummary();
     }
-
-    private static (string UserId, Card Card) NextLegalMove(Room room, Game game)
-    {
-        MichiganRound round = game.CurrentMichiganRound!;
-        IReadOnlyList<Seat> seats = game.CurrentDeal!.Seats;
-
-        if (round.Phase == RoundPhase.RunInProgress && round.LastPlayedCard is { } last && last.Rank != Rank.Ace)
-        {
-            Card next = new(last.Suit, last.Rank + 1);
-            Seat holder = seats.First(seat => seat.Hand.Cards.Contains(next));
-            return (UserIdOf(room, holder), next);
-        }
-
-        Seat leader = seats[round.CurrentLeaderIndex];
-        IEnumerable<Card> candidates = round.Phase == RoundPhase.RunStopped && round.LastPlayedCard is { } stop
-            ? leader.Hand.Cards.Where(card => card.Suit != stop.Suit)
-            : leader.Hand.Cards;
-        Card lead = candidates.OrderBy(card => card.Suit).ThenBy(card => card.Rank).First();
-        return (UserIdOf(room, leader), lead);
-    }
-
-    private static string UserIdOf(Room room, Seat seat) =>
-        room.Members().First(member => member.Player.Id == seat.Player.Id).UserId;
 }

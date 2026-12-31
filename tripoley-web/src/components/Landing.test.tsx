@@ -26,8 +26,8 @@ function makeGame(overrides: Partial<Game> = {}): Game {
 
 const account: Identity = { displayName: "Jeff", isGuest: false };
 
-function renderLanding(game: Game, onSignOut = vi.fn()) {
-  render(<Landing game={game} identity={account} onSignOut={onSignOut} />);
+function renderLanding(game: Game, onSignOut = vi.fn(), onOpenProfile = vi.fn(), identity: Identity = account) {
+  render(<Landing game={game} identity={identity} onSignOut={onSignOut} onOpenProfile={onOpenProfile} />);
 }
 
 describe("Landing", () => {
@@ -102,10 +102,28 @@ describe("Landing", () => {
     const onSignOut = vi.fn();
     renderLanding(makeGame(), onSignOut);
 
-    expect(screen.getByText(/playing as/i)).toHaveTextContent("Jeff");
+    expect(screen.getByText("Jeff")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /sign out/i }));
 
     expect(onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it("links to the how-to-play page", () => {
+    renderLanding(makeGame());
+
+    expect(screen.getByRole("link", { name: /how to play/i })).toHaveAttribute(
+      "href",
+      "/how-to-play.html",
+    );
+  });
+
+  it("links to the privacy policy page", () => {
+    renderLanding(makeGame());
+
+    expect(screen.getByRole("link", { name: /^privacy$/i })).toHaveAttribute(
+      "href",
+      "/privacy-policy.html",
+    );
   });
 
   it("shows a placeholder when no rooms are open and surfaces connection errors", () => {
@@ -114,5 +132,21 @@ describe("Landing", () => {
     expect(screen.getByText(/no open rooms/i)).toBeInTheDocument();
     expect(screen.getByText("no server")).toBeInTheDocument();
     expect(screen.getByText(/connecting/i)).toBeInTheDocument();
+  });
+
+  it("opens the profile for a signed-in account", async () => {
+    const onOpenProfile = vi.fn();
+    renderLanding(makeGame(), vi.fn(), onOpenProfile);
+
+    await userEvent.click(screen.getByRole("button", { name: /profile/i }));
+
+    expect(onOpenProfile).toHaveBeenCalled();
+  });
+
+  it("offers guests a Google sign-in hint instead of a profile link", () => {
+    renderLanding(makeGame(), vi.fn(), vi.fn(), { displayName: "Greg", isGuest: true });
+
+    expect(screen.queryByRole("button", { name: /profile/i })).toBeNull();
+    expect(screen.getByText(/sign in with google/i)).toBeInTheDocument();
   });
 });

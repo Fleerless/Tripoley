@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../useGame";
 import type { RoomView } from "../api/contracts";
+import { AdSlot } from "../ads/AdSlot";
 import { ConnectionStatus } from "./ConnectionStatus";
 
 export function Lobby({ game, room }: { game: Game; room: RoomView }) {
@@ -104,6 +105,8 @@ export function Lobby({ game, room }: { game: Game; room: RoomView }) {
           leave room
         </button>
       </div>
+
+      <AdSlot placement="lobby" roomCode={room.code} />
     </div>
   );
 }

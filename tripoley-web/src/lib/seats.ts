@@ -26,8 +26,19 @@ export function orderFromSelf(
   return [...seats.slice(start), ...seats.slice(0, start)];
 }
 
-export function seatPosition(displayIndex: number, total: number): { left: string; top: string } {
-  const angle = Math.PI / 2 + (2 * Math.PI * displayIndex) / total;
+export const OPPONENT_SEATS = 8;
+const SEATS_PER_SIDE = OPPONENT_SEATS / 2;
+
+export function seatPosition(displayIndex: number): { left: string; top: string } {
+  if (displayIndex <= 0) return { left: "50%", top: "90%" };
+
+  const order = (displayIndex - 1) % OPPONENT_SEATS;
+  const onLeft = order % 2 === 0;
+  const rowFromTop = Math.floor(order / 2);
+  const rowFromBottom = SEATS_PER_SIDE - 1 - rowFromTop;
+  const fraction = (rowFromBottom + 1) / (SEATS_PER_SIDE + 1);
+  const angle = Math.PI / 2 + (onLeft ? 1 : -1) * fraction * Math.PI;
+
   return {
     left: `${50 + 42 * Math.cos(angle)}%`,
     top: `${50 + 40 * Math.sin(angle)}%`,

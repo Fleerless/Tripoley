@@ -27,8 +27,8 @@ public sealed class AnteSweeper(
 
                     foreach (string userId in overdue)
                     {
-                        registry.Leave(userId);
-                        logger.LogInformation("Left user {UserId} in room {RoomCode} for not anteing in time.", userId, room.Code);
+                        registry.CashOutAtGate(userId);
+                        logger.LogInformation("Removed user {UserId} from room {RoomCode} for not anteing in time; chips refunded to their wallet.", userId, room.Code);
                     }
 
                     await settlement.CreditLeaverRefundAsync(room);

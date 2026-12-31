@@ -37,7 +37,7 @@ export function DealAnimation({ seats, mySeatIndex, variant }: DealAnimationProp
   return (
     <div className="deal-animation deal-animation-mat">
       {ordered.map((seat, i) => {
-        const { left, top } = seatPosition(i, ordered.length);
+        const { left, top } = seatPosition(i);
         return (
           <motion.div
             key={seat.seatIndex}

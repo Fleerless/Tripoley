@@ -79,10 +79,10 @@ public class RoomWalletTests
             members.First(member => member.UserId == "user-alice").Player.ChipCount);
         room.Leave("user-alice");
 
-        var refund = room.TakePendingLeaverRefund();
-        Assert.Equal(account, refund!.Value.AccountId);
-        Assert.Equal(chipsAtLeave, refund.Value.Chips);
-        Assert.Null(room.TakePendingLeaverRefund());
+        var refund = Assert.Single(room.TakePendingLeaverRefunds());
+        Assert.Equal(account, refund.AccountId);
+        Assert.Equal(chipsAtLeave, refund.Chips);
+        Assert.Empty(room.TakePendingLeaverRefunds());
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class RoomWalletTests
 
         room.Leave("user-alice");
 
-        Assert.Null(room.TakePendingLeaverRefund());
+        Assert.Empty(room.TakePendingLeaverRefunds());
     }
 
     [Fact]

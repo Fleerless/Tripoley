@@ -5,6 +5,10 @@ on:
     branches: [develop, production]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,6 +21,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '.config/dotnet-tools.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
 
       - name: Restore dependencies
         run: dotnet restore Tripoley.slnx
@@ -36,20 +47,67 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '.config/dotnet-tools.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
       - name: Restore dependencies
         run: dotnet restore Tripoley.slnx
 
       - name: Restore .NET tools
         run: dotnet tool restore
 
-      - name: Test with coverage gate
-        run: dotnet test Tripoley.slnx --configuration Release --no-restore --nologo /p:CollectCoverage=true
+      - name: Unit tests with coverage gate
+        run: |
+          dotnet test Tripoley.Engine.Tests/Tripoley.Engine.Tests.csproj --configuration Release --no-restore --nologo /p:CollectCoverage=true
+          dotnet test Tripoley.Api.Tests/Tripoley.Api.Tests.csproj --configuration Release --no-restore --nologo /p:CollectCoverage=true
 
       - name: Coverage report (undercovered classes)
         if: always()
         run: |
           dotnet tool run reportgenerator \
-            -reports:"*.Tests/coverage.cobertura.xml" \
+            -reports:"Tripoley.Engine.Tests/coverage.cobertura.xml;Tripoley.Api.Tests/coverage.cobertura.xml" \
+            -targetdir:coverage-report \
+            -reporttypes:"TextSummary;MarkdownSummaryGithub"
+          cat coverage-report/Summary.txt
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+  integration:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '.config/dotnet-tools.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      - name: Restore dependencies
+        run: dotnet restore Tripoley.slnx
+
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      - name: Integration tests with coverage gate
+        run: dotnet test Tripoley.Data.Tests/Tripoley.Data.Tests.csproj --configuration Release --no-restore --nologo /p:CollectCoverage=true
+
+      - name: Coverage report (undercovered classes)
+        if: always()
+        run: |
+          dotnet tool run reportgenerator \
+            -reports:"Tripoley.Data.Tests/coverage.cobertura.xml" \
             -targetdir:coverage-report \
             -reporttypes:"TextSummary;MarkdownSummaryGithub"
           cat coverage-report/Summary.txt
@@ -96,6 +154,13 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '.config/dotnet-tools.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
       - name: Restore dependencies
         run: dotnet restore Tripoley.slnx
 
@@ -113,6 +178,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '.config/dotnet-tools.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
 
       - name: Regenerate the TypeScript contract
         run: dotnet run --project Tripoley.ContractGen -- tripoley-web/src/api/contracts.ts

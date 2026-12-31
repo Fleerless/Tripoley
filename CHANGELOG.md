@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.3.1](https://github.com/Fleerless/Tripoley/compare/v0.3.0...v0.3.1) (2026-12-26)
+
+
+### Features
+
+* **web:** make the game tablet-compatible with an 8-seat mat ([#140](https://github.com/Fleerless/Tripoley/issues/140)) ([e7f67f3](https://github.com/Fleerless/Tripoley/commit/e7f67f341572994a8df58fc8370c7dbb408a4161))
+
+
+### Bug Fixes
+
+* refund chips on ante-gate timeout instead of forfeiting ([#136](https://github.com/Fleerless/Tripoley/issues/136)) ([8913208](https://github.com/Fleerless/Tripoley/commit/891320867ef5dc0726b425944071aa68fffc4ac2))
+* **web:** tidy landing header layout for mobile and tablet ([#138](https://github.com/Fleerless/Tripoley/issues/138)) ([8467b73](https://github.com/Fleerless/Tripoley/commit/8467b73e4ea369b8b2bc0385ef1f255ba9e6bdf4)), closes [#135](https://github.com/Fleerless/Tripoley/issues/135)
+
+
+### Miscellaneous Chores
+
+* release 0.3.1 ([#146](https://github.com/Fleerless/Tripoley/issues/146)) ([d1635b2](https://github.com/Fleerless/Tripoley/commit/d1635b22bc381e4ccae45bc2442d27c84a71cc43)), closes [#143](https://github.com/Fleerless/Tripoley/issues/143)
+
+## [0.3.0](https://github.com/Fleerless/Tripoley/compare/v0.2.0...v0.3.0) (2026-12-25)
+
+
+### Features
+
+* add an ante button before each deal ([#91](https://github.com/Fleerless/Tripoley/issues/91)) ([a540ca3](https://github.com/Fleerless/Tripoley/commit/a540ca3c9a3fb98f5109078d863228088be1e593)), closes [#88](https://github.com/Fleerless/Tripoley/issues/88)
+* add player profile page with stats and achievements ([#105](https://github.com/Fleerless/Tripoley/issues/105)) ([66f3f97](https://github.com/Fleerless/Tripoley/commit/66f3f975ff88f8e883bf0f9216f8f14bb9124819)), closes [#89](https://github.com/Fleerless/Tripoley/issues/89)
+* bring-all-chips buy-in and per-room stakes ([#92](https://github.com/Fleerless/Tripoley/issues/92)) ([c2a6a26](https://github.com/Fleerless/Tripoley/commit/c2a6a26a1f45488c5c9528c8e4fed36783320801))
+* **web:** ad slots with house fallback behind an ad service adapter ([#102](https://github.com/Fleerless/Tripoley/issues/102)) ([f0efffc](https://github.com/Fleerless/Tripoley/commit/f0efffcefac15362a79c4fcf0981559f93819a17))
+* **web:** add public how-to-play page ([#103](https://github.com/Fleerless/Tripoley/issues/103)) ([b6d0443](https://github.com/Fleerless/Tripoley/commit/b6d0443d2fb67b513a790c18e8a1a1cc037bb08b))
+* **web:** rework how selected cards are displayed ([#112](https://github.com/Fleerless/Tripoley/issues/112)) ([#115](https://github.com/Fleerless/Tripoley/issues/115)) ([318934a](https://github.com/Fleerless/Tripoley/commit/318934abc416095a026977fd8b717590bf365d6f))
+
+
+### Bug Fixes
+
+* **ci:** strip em dashes from the README draft instead of failing ([#123](https://github.com/Fleerless/Tripoley/issues/123)) ([a5de66d](https://github.com/Fleerless/Tripoley/commit/a5de66d3409bc06e53e30da7abeae83d5ea0f537)), closes [#9](https://github.com/Fleerless/Tripoley/issues/9)
+* **ci:** use Anthropic's required OIDC audience and protect the screenshot commit ([#122](https://github.com/Fleerless/Tripoley/issues/122)) ([05d587f](https://github.com/Fleerless/Tripoley/commit/05d587fa61c5965bfa601187d7db7080cdd94142)), closes [#9](https://github.com/Fleerless/Tripoley/issues/9)
+* **web:** center the Michigan round summary popup ([#126](https://github.com/Fleerless/Tripoley/issues/126)) ([1156c1f](https://github.com/Fleerless/Tripoley/commit/1156c1f2aed5dd5a7d6d4e4761b8a387f2194cbe)), closes [#125](https://github.com/Fleerless/Tripoley/issues/125)
+* **web:** mobile logo overlap and iOS input zoom ([#114](https://github.com/Fleerless/Tripoley/issues/114)) ([6299d6b](https://github.com/Fleerless/Tripoley/commit/6299d6b7621cf831668a92e59ea2c06af940fbbd))
+
 ## [0.2.0](https://github.com/Fleerless/Tripoley/compare/v0.1.6...v0.2.0) (2026-12-16)
 
 

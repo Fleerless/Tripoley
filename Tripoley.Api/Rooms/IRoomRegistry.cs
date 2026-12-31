@@ -7,6 +7,7 @@ public interface IRoomRegistry
     Room? Find(string code);
     Room? FindByUserId(string userId);
     Room? Leave(string userId);
+    Room? CashOutAtGate(string userId);
     IReadOnlyList<Room> OpenRooms();
     IReadOnlyList<Room> InProgressRooms();
     void Remove(string code);

@@ -2,7 +2,7 @@ export const HUB_URL =
   (import.meta.env.VITE_HUB_URL as string | undefined) ??
   "http://localhost:5106/hubs/gamehub";
 
-const API_BASE = HUB_URL.replace(/\/hubs\/.*$/, "");
+export const API_BASE = HUB_URL.replace(/\/hubs\/.*$/, "");
 const TOKEN_KEY = "tripoley.session.token";
 
 export interface Identity {
@@ -10,7 +10,7 @@ export interface Identity {
   isGuest: boolean;
 }
 
-export interface GoogleSignInResult {
+export interface OAuthSignInResult {
   needsUsername: boolean;
   token: string | null;
 }
@@ -24,6 +24,10 @@ export function getToken(): string {
   const token = currentToken();
   if (!token) throw new Error("Not signed in.");
   return token;
+}
+
+export function saveToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
 }
 
 export function signOut(): void {
@@ -46,8 +50,8 @@ export async function signInAsGuest(displayName: string): Promise<void> {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
-export async function googleSignIn(idToken: string): Promise<GoogleSignInResult> {
-  const result = await postJson<GoogleSignInResult>("/auth/google", { idToken });
+export async function googleSignIn(idToken: string): Promise<OAuthSignInResult> {
+  const result = await postJson<OAuthSignInResult>("/auth/google", { idToken });
   if (!result.needsUsername && result.token) localStorage.setItem(TOKEN_KEY, result.token);
   return result;
 }
@@ -55,6 +59,34 @@ export async function googleSignIn(idToken: string): Promise<GoogleSignInResult>
 export async function googleCompleteUsername(idToken: string, username: string): Promise<void> {
   const { token } = await postJson<{ token: string }>("/auth/google/complete", { idToken, username });
   localStorage.setItem(TOKEN_KEY, token);
+}
+
+export async function appleSignIn(idToken: string): Promise<OAuthSignInResult> {
+  const result = await postJson<OAuthSignInResult>("/auth/apple", { idToken });
+  if (!result.needsUsername && result.token) localStorage.setItem(TOKEN_KEY, result.token);
+  return result;
+}
+
+export async function appleCompleteUsername(idToken: string, username: string): Promise<void> {
+  const { token } = await postJson<{ token: string }>("/auth/apple/complete", { idToken, username });
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export async function deleteAccount(): Promise<void> {
+  await authorizedFetch("/me/account", { method: "DELETE" });
+  signOut();
+}
+
+export async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...init.headers,
+      Authorization: `Bearer ${getToken()}`,
+    },
+  });
+  if (!res.ok) throw await errorFor(res);
+  return res;
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
@@ -67,8 +99,8 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function errorFor(res: Response): Promise<Error> {
-  if (res.status === 401) return new Error("Google could not verify that sign-in.");
+export async function errorFor(res: Response): Promise<Error> {
+  if (res.status === 401) return new Error("We couldn't verify that sign-in.");
   if (res.status === 409) return new Error("That username is taken.");
   try {
     const body = (await res.json()) as { error?: string };
