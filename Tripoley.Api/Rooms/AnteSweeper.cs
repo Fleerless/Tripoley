@@ -20,25 +20,27 @@ public sealed class AnteSweeper(
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                foreach (Room room in registry.InProgressRooms())
-                {
-                    IReadOnlyList<string> overdue = room.OverdueAnteUserIds();
-                    if (overdue.Count == 0) continue;
-
-                    foreach (string userId in overdue)
-                    {
-                        registry.CashOutAtGate(userId);
-                        logger.LogInformation("Removed user {UserId} from room {RoomCode} for not anteing in time; chips refunded to their wallet.", userId, room.Code);
-                    }
-
-                    await settlement.CreditLeaverRefundAsync(room);
-                    await settlement.SettleAsync(room);
-                    await GameBroadcaster.BroadcastProgressAsync(hub.Clients, room);
-                }
+                await Task.WhenAll(registry.InProgressRooms().Select(SweepRoomAsync));
             }
         }
         catch (OperationCanceledException)
         {
         }
+    }
+
+    private async Task SweepRoomAsync(Room room)
+    {
+        IReadOnlyList<string> overdue = room.OverdueAnteUserIds();
+        if (overdue.Count == 0) return;
+
+        foreach (string userId in overdue)
+        {
+            registry.CashOutAtGate(userId);
+            logger.LogInformation("Removed user {UserId} from room {RoomCode} for not anteing in time; chips refunded to their wallet.", userId, room.Code);
+        }
+
+        await settlement.CreditLeaverRefundAsync(room);
+        await settlement.SettleAsync(room);
+        await GameBroadcaster.BroadcastProgressAsync(hub.Clients, room);
     }
 }

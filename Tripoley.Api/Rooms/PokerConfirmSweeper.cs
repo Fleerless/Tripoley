@@ -19,18 +19,19 @@ public sealed class PokerConfirmSweeper(
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                foreach (Room room in registry.InProgressRooms())
-                {
-                    if (room.ForcePokerConfirmIfExpired())
-                    {
-                        logger.LogInformation("Forced the poker confirmation gate in room {RoomCode} past its deadline.", room.Code);
-                        await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room);
-                    }
-                }
+                await Task.WhenAll(registry.InProgressRooms().Select(SweepRoomAsync));
             }
         }
         catch (OperationCanceledException)
         {
         }
+    }
+
+    private async Task SweepRoomAsync(Room room)
+    {
+        if (!room.ForcePokerConfirmIfExpired()) return;
+
+        logger.LogInformation("Forced the poker confirmation gate in room {RoomCode} past its deadline.", room.Code);
+        await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room);
     }
 }
