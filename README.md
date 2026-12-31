@@ -56,6 +56,8 @@ An original 1980s-vibe neon mat is the centerpiece. See the [live demo](https://
 
 ## Architecture
 
+For the full component and AWS deployment diagrams see [docs/architecture.md](docs/architecture.md), and for the reasoning behind the significant choices (SignalR, in-memory state, Elastic Beanstalk, and more) see the [architecture decision records](docs/adr/README.md). The diagram below is the quick logical view.
+
 ```mermaid
 flowchart LR
   subgraph Client["React + TypeScript client"]
