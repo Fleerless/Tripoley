@@ -12,6 +12,7 @@ public sealed class ChipPurchaseFulfillerTests
 {
     private readonly Guid _aliceAccount = Guid.NewGuid();
     private readonly IChipPurchaseRepository _purchases = Substitute.For<IChipPurchaseRepository>();
+    private readonly IAccountRepository _accounts = Substitute.For<IAccountRepository>();
     private readonly InMemoryRoomRegistry _registry = new(TimeProvider.System, TimeSpan.Zero, TimeSpan.Zero);
     private readonly ChipPurchaseFulfiller _fulfiller;
 
@@ -20,7 +21,7 @@ public sealed class ChipPurchaseFulfillerTests
         _purchases.TryRecordAsync(Arg.Any<ChipPurchase>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var hub = Substitute.For<IHubContext<GameHub>>();
         hub.Clients.Returns(Substitute.For<IHubClients>());
-        _fulfiller = new ChipPurchaseFulfiller(_purchases, _registry, hub, NullLogger<ChipPurchaseFulfiller>.Instance);
+        _fulfiller = new ChipPurchaseFulfiller(_purchases, _accounts, _registry, hub, NullLogger<ChipPurchaseFulfiller>.Instance);
     }
 
     private PaidPurchase Paid(string transactionId = "cs_1") =>
@@ -83,5 +84,36 @@ public sealed class ChipPurchaseFulfillerTests
         await _fulfiller.FulfillAsync(Paid(), CancellationToken.None);
 
         Assert.Equal(before + 100, room.FindMember(_aliceAccount.ToString())!.Player.ChipCount);
+    }
+
+    [Fact]
+    public async Task FulfillAsync_WhenTheLedgerInsertLosesTheRace_CreditsNeitherSeatNorWallet()
+    {
+        Room room = StartedRoomWithAlice();
+        int before = room.FindMember(_aliceAccount.ToString())!.Player.ChipCount;
+        _purchases.TryRecordAsync(Arg.Any<ChipPurchase>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        await _fulfiller.FulfillAsync(Paid(), CancellationToken.None);
+
+        Assert.Equal(before, room.FindMember(_aliceAccount.ToString())!.Player.ChipCount);
+        await _accounts.DidNotReceive().CreditAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FulfillAsync_WhenTheSeatBecomesUnavailableAfterRecording_CreditsTheWalletInstead()
+    {
+        Room room = StartedRoomWithAlice();
+        int before = room.FindMember(_aliceAccount.ToString())!.Player.ChipCount;
+        _purchases.TryRecordAsync(Arg.Any<ChipPurchase>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                room.SettleWallets(force: true);
+                return Task.FromResult(true);
+            });
+
+        await _fulfiller.FulfillAsync(Paid(), CancellationToken.None);
+
+        Assert.Equal(before, room.FindMember(_aliceAccount.ToString())!.Player.ChipCount);
+        await _accounts.Received(1).CreditAsync(_aliceAccount, 100, Arg.Any<CancellationToken>());
     }
 }

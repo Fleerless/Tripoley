@@ -226,20 +226,35 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         }
     }
 
+    public bool CanTopUp(Guid accountId)
+    {
+        lock (_lock)
+        {
+            return SeatableMemberNoLock(accountId) is not null;
+        }
+    }
+
     public bool TryTopUp(Guid accountId, string purchaseId, int chips)
     {
         lock (_lock)
         {
             if (_appliedPurchases.Contains(purchaseId)) return true;
-            if (State != RoomState.InProgress || Game is null || _walletSettled) return false;
 
-            RoomMember? member = WalletMembersNoLock().FirstOrDefault(m => m.AccountId == accountId);
-            if (member is null || Game.IsAbandoned(member.Player.Id)) return false;
+            RoomMember? member = SeatableMemberNoLock(accountId);
+            if (member is null) return false;
 
             member.Player.AddChips(chips);
             _appliedPurchases.Add(purchaseId);
             return true;
         }
+    }
+
+    private RoomMember? SeatableMemberNoLock(Guid accountId)
+    {
+        if (State != RoomState.InProgress || Game is null || _walletSettled) return null;
+
+        RoomMember? member = WalletMembersNoLock().FirstOrDefault(m => m.AccountId == accountId);
+        return member is not null && !Game.IsAbandoned(member.Player.Id) ? member : null;
     }
 
     public IReadOnlyList<WalletSettlement> SettleWallets(bool force = false)
