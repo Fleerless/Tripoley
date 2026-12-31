@@ -32,10 +32,8 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private double _botAggression = DefaultBotAggression;
     private const double DefaultBotAggression = 0.5;
     private bool _startInitiated;
-    private bool _walletSettled;
     private long _broadcastSequence;
-    private readonly HashSet<string> _appliedPurchases = [];
-    private readonly List<WalletSettlement> _pendingLeaverRefunds = [];
+    private readonly RoomWallet _wallet = new();
 
     public event Action<string>? MemberAdded;
     public event Action<IReadOnlyList<AccountEvent>>? OutcomesProduced;
@@ -196,18 +194,11 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         && _members.Count >= Game.MinPlayerCount
         && _members.All(member => member.IsReady && member.IsConnected);
 
-    // Wallet-backed seats: real accounts only, never bots or guests. Buy-in and
-    // settlement project the SAME set so a seat can't be charged but not paid.
-    private IEnumerable<RoomMember> WalletMembersNoLock() =>
-        _members.Where(member => !member.IsBot && member.AccountId is not null);
-
     public IReadOnlyList<Guid> WalletAccountIds()
     {
         lock (_lock)
         {
-            return WalletMembersNoLock()
-                .Select(member => member.AccountId!.Value)
-                .ToList();
+            return _wallet.AccountIds(_members);
         }
     }
 
@@ -215,15 +206,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     {
         lock (_lock)
         {
-            foreach (RoomMember member in WalletMembersNoLock())
-            {
-                if (!amounts.TryGetValue(member.AccountId!.Value, out int amount)) continue;
-
-                Player player = member.Player;
-                int delta = amount - player.ChipCount;
-                if (delta > 0) player.AddChips(delta);
-                else if (delta < 0) player.TryRemoveChips(-delta);
-            }
+            _wallet.ApplyBuyIns(_members, amounts);
         }
     }
 
@@ -239,22 +222,15 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     {
         lock (_lock)
         {
-            if (_appliedPurchases.Contains(purchaseId)) return true;
-
-            RoomMember? member = SeatableMemberNoLock(accountId);
-            if (member is null) return false;
-
-            member.Player.AddChips(chips);
-            _appliedPurchases.Add(purchaseId);
-            return true;
+            return _wallet.TryTopUp(SeatableMemberNoLock(accountId), purchaseId, chips);
         }
     }
 
     private RoomMember? SeatableMemberNoLock(Guid accountId)
     {
-        if (State != RoomState.InProgress || Game is null || _walletSettled) return null;
+        if (State != RoomState.InProgress || Game is null || _wallet.IsSettled) return null;
 
-        RoomMember? member = WalletMembersNoLock().FirstOrDefault(m => m.AccountId == accountId);
+        RoomMember? member = RoomWallet.MembersOf(_members).FirstOrDefault(m => m.AccountId == accountId);
         return member is not null && !Game.IsAbandoned(member.Player.Id) ? member : null;
     }
 
@@ -262,16 +238,12 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     {
         lock (_lock)
         {
-            if (_walletSettled) return [];
             // force lets idle teardown settle a room that never reached Completed
             // (the tab was closed mid-game); every other caller settles only a
             // completed game.
             if (!force && State != RoomState.Completed) return [];
 
-            _walletSettled = true;
-            return WalletMembersNoLock()
-                .Select(member => new WalletSettlement(member.AccountId!.Value, member.Player.ChipCount))
-                .ToList();
+            return _wallet.Settle(_members);
         }
     }
 
@@ -279,9 +251,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     {
         lock (_lock)
         {
-            WalletSettlement[] refunds = [.. _pendingLeaverRefunds];
-            _pendingLeaverRefunds.Clear();
-            return refunds;
+            return _wallet.TakePendingRefunds();
         }
     }
 
@@ -414,7 +384,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         if (State != RoomState.InProgress || Game is null) return false;
         if (Game.GamePhase != GamePhase.WaitingForDeal) return false;
 
-        Game.OpenAnteGate(WalletMembersNoLock().Select(member => member.Player.Id).ToHashSet());
+        Game.OpenAnteGate(RoomWallet.MembersOf(_members).Select(member => member.Player.Id).ToHashSet());
         AnteBotsNoLock();
         ReconcileAfterAnteNoLock();
 
@@ -525,9 +495,9 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
                 PublishOutcomesNoLock();
                 ApplyPostAbandonTransitionNoLock();
             }
-            else if (State == RoomState.InProgress && member.AccountId is { } leaverAccount && !_walletSettled)
+            else if (State == RoomState.InProgress)
             {
-                _pendingLeaverRefunds.Add(new WalletSettlement(leaverAccount, member.Player.ChipCount));
+                _wallet.RefundLeaver(member);
             }
 
             _members.Remove(member);
@@ -543,8 +513,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
             RoomMember? member = FindMemberNoLock(userId);
             if (member is null) return false;
 
-            if (member.AccountId is { } leaverAccount && !_walletSettled)
-                _pendingLeaverRefunds.Add(new WalletSettlement(leaverAccount, member.Player.ChipCount));
+            _wallet.RefundLeaver(member);
 
             if (State == RoomState.InProgress && Game is not null && !Game.IsAbandoned(member.Player.Id))
             {
@@ -594,7 +563,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
 
     private void PublishGameStartedNoLock()
     {
-        List<AccountEvent> events = [.. WalletMembersNoLock().Select(member => (AccountEvent)new GameStarted(member.AccountId!.Value))];
+        List<AccountEvent> events = [.. RoomWallet.MembersOf(_members).Select(member => (AccountEvent)new GameStarted(member.AccountId!.Value))];
         if (events.Count > 0) OutcomesProduced?.Invoke(events);
     }
 
