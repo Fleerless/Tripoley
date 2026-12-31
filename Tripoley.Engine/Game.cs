@@ -217,36 +217,9 @@ public class Game
 
     private void SettlePokerRound()
     {
-        PokerRound round = CurrentPokerRound!;
-        int[] dealtIn = [.. Enumerable.Range(0, CurrentDeal!.Seats.Count)];
-
-        if (round.ContenderCount == 1)
-        {
-            int winnerSeat = round.WinnerIndex!.Value;
-            int potChips = Pools.Pot.ChipCount;
-            Pools.Pot.Award(CurrentDeal.Seats[winnerSeat].Player, potChips);
-            _outcomes.Add(new PokerRoundResolved(dealtIn, [new PokerSeatResult(winnerSeat, potChips, null, 0)]));
-            return;
-        }
-
-        IReadOnlyDictionary<int, PokerHandRank> contenders = round.Contenders();
-        PotDistribution distribution = PotDistributor.Distribute(Pools.Pot.ChipCount, contenders);
-        var awards = new List<PokerAward>();
-        var winners = new List<PokerSeatResult>();
-        foreach (int seatIndex in contenders.Keys)
-        {
-            int chips = distribution.Payouts.GetValueOrDefault(seatIndex);
-            if (chips > 0)
-            {
-                Pools.Pot.Award(CurrentDeal.Seats[seatIndex].Player, chips);
-                PokerHandRank rank = contenders[seatIndex];
-                int beaten = contenders.Values.Count(other => other.CompareTo(rank) < 0);
-                winners.Add(new PokerSeatResult(seatIndex, chips, rank.Category, beaten));
-            }
-            awards.Add(new PokerAward(seatIndex, chips, round.SelectedCards(seatIndex)!));
-        }
-        CurrentPokerAwards = awards;
-        _outcomes.Add(new PokerRoundResolved(dealtIn, winners));
+        PokerSettlementResult result = PokerSettler.Settle(CurrentDeal!, CurrentPokerRound!, Pools);
+        CurrentPokerAwards = result.Awards;
+        _outcomes.Add(result.Resolved);
     }
 
     public void StartMichiganRound()
@@ -263,42 +236,8 @@ public class Game
 
     public void SettleMichiganRound()
     {
-        var payments = new List<MichiganPayment>();
-
-        if (CurrentMichiganRound!.WinnerIndex is int winnerIndex)
-        {
-            var winner = CurrentDeal!.Seats[winnerIndex].Player;
-
-            int kittyChips = Pools.Get(ChipPoolType.Kitty).ChipCount;
-            Pools.ClaimChips(ChipPoolType.Kitty, winner);
-            _outcomes.Add(new MichiganRoundWon(winnerIndex));
-
-            for (int i = 0; i < CurrentDeal.Seats.Count; i ++)
-            {
-                if (i == winnerIndex) continue;
-
-                Player player = CurrentDeal.Seats[i].Player;
-                int remainingCards = CurrentDeal.Seats[i].Hand.CardsRemaining;
-
-                int paid = CollectPerCard(player, remainingCards, winner.AddChips);
-                if (paid > 0) payments.Add(new MichiganPayment(i, paid));
-            }
-
-            CurrentMichiganSettlement = new MichiganSettlement(winnerIndex, kittyChips, payments);
-        }
-        else
-        {
-            ChipPool kitty = Pools.Get(ChipPoolType.Kitty);
-            int kittyBefore = kitty.ChipCount;
-            for (int i = 0; i < CurrentDeal!.Seats.Count; i++)
-            {
-                Seat seat = CurrentDeal.Seats[i];
-                int paid = CollectPerCard(seat.Player, seat.Hand.CardsRemaining, kitty.AddChips);
-                if (paid > 0) payments.Add(new MichiganPayment(i, paid));
-            }
-
-            CurrentMichiganSettlement = new MichiganSettlement(null, kitty.ChipCount - kittyBefore, payments);
-        }
+        CurrentMichiganSettlement = MichiganSettler.Settle(CurrentDeal!, CurrentMichiganRound!, Pools);
+        if (CurrentMichiganRound!.WinnerIndex is int winnerIndex) _outcomes.Add(new MichiganRoundWon(winnerIndex));
     }
 
     public void EndMichiganSummary()
@@ -403,14 +342,6 @@ public class Game
             seat.Hand.TryRemoveCard(card);
             deal.Widow.AddCard(card);
         }
-    }
-
-    private static int CollectPerCard(Player payer, int cardCount, Action<int> deposit)
-    {
-        int payment = Math.Min(cardCount, payer.ChipCount);
-        payer.TryRemoveChips(payment);
-        deposit(payment);
-        return payment;
     }
 
     private Guid NextEligibleDealer(Guid currentDealerId, IReadOnlyList<Player> eligible)
