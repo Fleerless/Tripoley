@@ -64,6 +64,7 @@ export interface GameStateView {
   pokerShowdown: PokerShowdownView | null;
   michiganSummary: MichiganSummaryView | null;
   anteGate: AnteGateView | null;
+  sequence: number;
 }
 
 export interface GuestRequest {

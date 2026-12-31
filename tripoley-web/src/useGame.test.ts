@@ -81,7 +81,7 @@ describe("useGame", () => {
     const { result } = await mountConnected();
 
     const room: RoomView = { code: "ABCD", state: "Lobby", members: [] };
-    const gameState = { phase: "MichiganRummyInProgress" } as GameStateView;
+    const gameState = { phase: "MichiganRummyInProgress", sequence: 1 } as GameStateView;
     const hand: SelfView = { seatIndex: 1, hand: [], legalPlays: [] };
     const openRooms: OpenRoomView[] = [{ code: "ABCD", playerCount: 1, capacity: 9 }];
 
@@ -96,11 +96,40 @@ describe("useGame", () => {
     expect(result.current.openRooms).toEqual(openRooms);
   });
 
+  it("drops a game-state frame that is not newer than the last applied", async () => {
+    const { result } = await mountConnected();
+
+    const fresh = { phase: "MichiganRummyInProgress", sequence: 2 } as GameStateView;
+    const stale = { phase: "AwaitingAntes", sequence: 1 } as GameStateView;
+
+    act(() => connection.handlers[ServerEvents.GameStateUpdated](fresh));
+    act(() => connection.handlers[ServerEvents.GameStateUpdated](stale));
+
+    expect(result.current.gameState).toEqual(fresh);
+  });
+
+  it("re-opens the sequence gate when the player joins a new room", async () => {
+    connection.invoke.mockReset().mockResolvedValue({ code: "WXYZ", state: "Lobby", members: [] });
+    const { result } = await mountConnected();
+
+    const firstRoom = { phase: "MichiganRummyInProgress", sequence: 5 } as GameStateView;
+    act(() => connection.handlers[ServerEvents.GameStateUpdated](firstRoom));
+
+    await act(async () => {
+      await result.current.joinRoom("WXYZ");
+    });
+
+    const newRoom = { phase: "AwaitingAntes", sequence: 1 } as GameStateView;
+    act(() => connection.handlers[ServerEvents.GameStateUpdated](newRoom));
+
+    expect(result.current.gameState).toEqual(newRoom);
+  });
+
   it("clears a stale room when open rooms arrive, so a lost seat drops back to the lobby", async () => {
     const { result } = await mountConnected();
 
     const room: RoomView = { code: "ABCD", state: "InProgress", members: [] };
-    const gameState = { phase: "MichiganRummyInProgress" } as GameStateView;
+    const gameState = { phase: "MichiganRummyInProgress", sequence: 1 } as GameStateView;
     const hand: SelfView = { seatIndex: 1, hand: [], legalPlays: [] };
 
     act(() => connection.handlers[ServerEvents.LobbyUpdated](room));

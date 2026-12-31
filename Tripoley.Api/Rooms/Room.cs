@@ -33,6 +33,7 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
     private const double DefaultBotAggression = 0.5;
     private bool _startInitiated;
     private bool _walletSettled;
+    private long _broadcastSequence;
     private readonly HashSet<string> _appliedPurchases = [];
     private readonly List<WalletSettlement> _pendingLeaverRefunds = [];
 
@@ -588,6 +589,15 @@ public sealed class Room(string code, Random? random = null, TimeProvider? timeP
         {
             if (Game is null) throw new InvalidOperationException("No game in progress.");
             return read(Game, _members);
+        }
+    }
+
+    public (T Result, long Sequence) ReadGameSequenced<T>(Func<Game, IReadOnlyList<RoomMember>, T> read)
+    {
+        lock (_lock)
+        {
+            if (Game is null) throw new InvalidOperationException("No game in progress.");
+            return (read(Game, _members), ++_broadcastSequence);
         }
     }
 

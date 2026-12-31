@@ -155,6 +155,21 @@ public class RoomTests
     }
 
     [Fact]
+    public void ReadGameSequenced_AssignsAStrictlyIncreasingSequencePerCall()
+    {
+        Room room = new("ABCD");
+        AddReadyMember(room, "user-1", "Jeff");
+        AddReadyMember(room, "user-2", "Ann");
+        room.StartGame();
+
+        (_, long first) = room.ReadGameSequenced((_, _) => 0);
+        (_, long second) = room.ReadGameSequenced((_, _) => 0);
+        (_, long third) = room.ReadGameSequenced((_, _) => 0);
+
+        Assert.True(first < second && second < third);
+    }
+
+    [Fact]
     public void StartGame_WithFewerThanMinPlayers_ReturnsFalseAndStaysInLobby()
     {
         Room room = new("ABCD");

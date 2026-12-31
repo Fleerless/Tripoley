@@ -531,6 +531,7 @@ public class GameHubTests
 
         GameStateView state = LastMessage<GameStateView>(clients.Group(room.Code), ClientEvents.GameStateUpdated);
         Assert.Equal(GamePhase.DealComplete, state.Phase);
+        Assert.True(state.Sequence > 0);
         SelfView alice = LastMessage<SelfView>(clients.User("c0"), ClientEvents.HandUpdated);
         SelfView bob = LastMessage<SelfView>(clients.User("c1"), ClientEvents.HandUpdated);
         Assert.NotEmpty(alice.Hand);
