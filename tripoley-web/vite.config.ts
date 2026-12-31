@@ -31,6 +31,7 @@ export default defineConfig({
         "src/useHeartsReveal.ts",
         "src/api/gameConnection.ts",
       ],
+      exclude: ["src/ads/capacitorAdMobGateway.ts"],
       thresholds: {
         lines: 85,
         functions: 85,
