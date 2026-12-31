@@ -36,6 +36,7 @@ export interface Game {
 
 export function useGame(): Game {
   const connRef = useRef<signalR.HubConnection | null>(null);
+  const lastSequenceRef = useRef(0);
   const [connected, setConnected] = useState(false);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [gameState, setGameState] = useState<GameStateView | null>(null);
@@ -51,10 +52,15 @@ export function useGame(): Game {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     conn.on(ServerEvents.LobbyUpdated, (r: RoomView) => setRoom(r));
-    conn.on(ServerEvents.GameStateUpdated, (s: GameStateView) => setGameState(s));
+    conn.on(ServerEvents.GameStateUpdated, (s: GameStateView) => {
+      if (s.sequence <= lastSequenceRef.current) return;
+      lastSequenceRef.current = s.sequence;
+      setGameState(s);
+    });
     conn.on(ServerEvents.HandUpdated, (h: SelfView) => setHand(h));
     conn.on(ServerEvents.OpenRoomsUpdated, (rooms: OpenRoomView[]) => {
       setOpenRooms(rooms);
+      lastSequenceRef.current = 0;
       setRoom(null);
       setGameState(null);
       setHand(null);
@@ -120,6 +126,7 @@ export function useGame(): Game {
     (anteAmount: number, maxRaise: number) =>
       call(async (c) => {
         const r = await c.invoke<RoomView>(HubMethods.CreateRoom, anteAmount, maxRaise);
+        lastSequenceRef.current = 0;
         setRoom(r);
         return r;
       }),
@@ -130,6 +137,7 @@ export function useGame(): Game {
     (code: string) =>
       call(async (c) => {
         const r = await c.invoke<RoomView>(HubMethods.JoinRoom, code);
+        lastSequenceRef.current = 0;
         setRoom(r);
         return r;
       }),
