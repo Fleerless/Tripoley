@@ -30,11 +30,9 @@ public sealed class BotDriver(
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                foreach (Room room in registry.InProgressRooms())
-                {
-                    if (room.HasConnectedHuman())
-                        await DriveRoomAsync(room);
-                }
+                await Task.WhenAll(registry.InProgressRooms()
+                    .Where(room => room.HasConnectedHuman())
+                    .Select(DriveRoomAsync));
             }
         }
         catch (OperationCanceledException)

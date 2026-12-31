@@ -19,26 +19,28 @@ public sealed class DealTransitionSweeper(
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                foreach (Room room in registry.InProgressRooms())
-                {
-                    bool advanced = false;
-                    while (room.AdvanceTransitionIfDue()) advanced = true;
-                    if (!advanced) continue;
-
-                    if (room.State == RoomState.Completed)
-                    {
-                        await settlement.SettleAsync(room);
-                        await GameBroadcaster.BroadcastProgressAsync(hub.Clients, room);
-                    }
-                    else
-                    {
-                        await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room);
-                    }
-                }
+                await Task.WhenAll(registry.InProgressRooms().Select(SweepRoomAsync));
             }
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    private async Task SweepRoomAsync(Room room)
+    {
+        bool advanced = false;
+        while (room.AdvanceTransitionIfDue()) advanced = true;
+        if (!advanced) return;
+
+        if (room.State == RoomState.Completed)
+        {
+            await settlement.SettleAsync(room);
+            await GameBroadcaster.BroadcastProgressAsync(hub.Clients, room);
+        }
+        else
+        {
+            await GameBroadcaster.BroadcastGameStateAsync(hub.Clients, room);
         }
     }
 }
