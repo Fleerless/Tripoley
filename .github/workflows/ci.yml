@@ -191,3 +191,103 @@ jobs:
 
       - name: Fail if the generated contract is out of date
         run: git diff --exit-code tripoley-web/src/api/contracts.ts
+
+  e2e:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: tripoley
+          POSTGRES_PASSWORD: tripoley
+          POSTGRES_DB: tripoley
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tripoley"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            tripoley-web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '.config/dotnet-tools.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      - name: Restore dependencies
+        run: dotnet restore Tripoley.slnx
+
+      - name: Start API
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5106
+          ConnectionStrings__Tripoley: "Host=localhost;Port=5432;Database=tripoley;Username=tripoley;Password=tripoley"
+          APP_VERSION: e2e
+        run: |
+          nohup dotnet run --project Tripoley.Api --no-launch-profile --no-restore > api.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:5106/health/ready > /dev/null; then
+              echo "API ready"; exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become ready in time"; cat api.log; exit 1
+
+      - name: Build web
+        working-directory: tripoley-web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Start web
+        working-directory: tripoley-web
+        run: |
+          nohup npx vite preview --port 5173 --strictPort > ../web.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5173 > /dev/null; then
+              echo "Web ready"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Web did not become ready in time"; cat ../web.log; exit 1
+
+      - name: Install E2E dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        working-directory: e2e
+        run: npx playwright test game.spec.ts
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: e2e/.playwright
+          if-no-files-found: ignore
