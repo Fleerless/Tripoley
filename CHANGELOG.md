@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/Fleerless/Tripoley/compare/v0.3.1...v0.4.0) (2027-01-01)
+
+
+### Features
+
+* add server-side product analytics via PostHog ([#98](https://github.com/Fleerless/Tripoley/issues/98)) ([c34fbe1](https://github.com/Fleerless/Tripoley/commit/c34fbe1cf41be89544c123dfe98e46df8221d5d5)), closes [#95](https://github.com/Fleerless/Tripoley/issues/95)
+* chip rewards for achievements, credited on unlock ([#178](https://github.com/Fleerless/Tripoley/issues/178)) ([e209b66](https://github.com/Fleerless/Tripoley/commit/e209b66a54c9c77aca3c963521032e9bbffdad9c))
+* Sign in with Apple and in-app account deletion ([#169](https://github.com/Fleerless/Tripoley/issues/169)) ([06f0788](https://github.com/Fleerless/Tripoley/commit/06f0788214f2a82dd42c20dc42cd29f104528476)), closes [#161](https://github.com/Fleerless/Tripoley/issues/161)
+* **web:** add a public privacy policy page ([#180](https://github.com/Fleerless/Tripoley/issues/180)) ([b475a3c](https://github.com/Fleerless/Tripoley/commit/b475a3c131c2967847bf3728c55e89196aa9f4f1))
+* **web:** wrap the web app as a native app with Capacitor ([#173](https://github.com/Fleerless/Tripoley/issues/173)) ([c475b6c](https://github.com/Fleerless/Tripoley/commit/c475b6cff040ac9665faeecddf6f565b954da278))
+
+
+### Bug Fixes
+
+* **api:** fan out per-room sweeper broadcasts ([#194](https://github.com/Fleerless/Tripoley/issues/194)) ([e5053a0](https://github.com/Fleerless/Tripoley/commit/e5053a05c2e5352b739f6f76f4036413c670aa76))
+* **billing:** gate chip seat top-up on the idempotency insert ([#191](https://github.com/Fleerless/Tripoley/issues/191)) ([2a63114](https://github.com/Fleerless/Tripoley/commit/2a63114303c931e22f5dbee37c42a0b6abba4216))
+* bot strength slider thumb reaches both ends (refs [#148](https://github.com/Fleerless/Tripoley/issues/148)) ([#149](https://github.com/Fleerless/Tripoley/issues/149)) ([d9d5229](https://github.com/Fleerless/Tripoley/commit/d9d5229a38887ee0aac8dbc2882548d1f138f794))
+* **web:** drop out-of-order game-state broadcasts ([#193](https://github.com/Fleerless/Tripoley/issues/193)) ([59dbb22](https://github.com/Fleerless/Tripoley/commit/59dbb22f16c3ce1ccf153c01195374d37b938b15))
+* **web:** make the poker raise amount usable on mobile ([#176](https://github.com/Fleerless/Tripoley/issues/176)) ([61805a1](https://github.com/Fleerless/Tripoley/commit/61805a1b068df7418c7fac04021dabd6107fcb2e))
+
 ## [0.3.1](https://github.com/Fleerless/Tripoley/compare/v0.3.0...v0.3.1) (2026-12-26)
 
 
